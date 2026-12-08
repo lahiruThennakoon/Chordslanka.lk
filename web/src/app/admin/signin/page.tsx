@@ -1,0 +1,39 @@
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { SignInForm } from "./sign-in-form";
+
+type PageProps = {
+  searchParams: Promise<{ check?: string; callbackUrl?: string }>;
+};
+
+export default async function AdminSignInPage({ searchParams }: PageProps) {
+  const session = await auth();
+  if (session?.user) {
+    redirect("/admin/queue");
+  }
+
+  const params = await searchParams;
+  const checkEmail = params.check === "email";
+
+  return (
+    <div className="mx-auto max-w-sm space-y-6">
+      <div className="space-y-1 text-center">
+        <h1 className="text-xl font-semibold">Admin sign in</h1>
+        <p className="text-sm text-zinc-600">Magic link for chordslanka.lk staff</p>
+      </div>
+      {checkEmail ? (
+        <p className="rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
+          If you use Resend, check your inbox. Otherwise copy the magic link from
+          the terminal where <code className="text-xs">npm run dev</code> is
+          running (look for <code className="text-xs">[auth] Magic link</code>).
+          The link expires in 15 minutes.
+        </p>
+      ) : (
+        <SignInForm
+          callbackUrl={params.callbackUrl ?? "/admin/queue"}
+          configuredAdminEmail={process.env.ADMIN_SEED_EMAIL?.toLowerCase()}
+        />
+      )}
+    </div>
+  );
+}
