@@ -26,7 +26,7 @@ Next.js application for **chordslanka.lk** (public site + `/admin`).
 cp .env.example .env.local
 # Set DATABASE_URL (or NEON_DATABASE_URL), AUTH_SECRET, AUTH_URL, ADMIN_SEED_EMAIL; optional RESEND_API_KEY for email
 # CLI (migrate, seed) reads web/.env and web/.env.local via loadWebEnv()
-npm run db:migrate
+npm run db:migrate   # neon-http (scripts/db-migrate.ts), not drizzle-kit websocket
 npm run seed:admin
 npm run dev
 ```
@@ -44,3 +44,11 @@ Without `RESEND_API_KEY`, magic links are printed in the dev terminal as `[auth]
 ## Vercel
 
 Set the project **root directory** to `web`. Configure the same environment variables in the Vercel dashboard.
+
+From `web/`, generate a gitignored import file (uses `web/.env`, sets production `AUTH_URL`):
+
+```bash
+npm run prepare:vercel-env
+```
+
+Then Vercel → **Settings** → **Environment Variables** → **Import .env** → `vercel-env.import` → **Production** → redeploy.
