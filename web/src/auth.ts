@@ -1,8 +1,14 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
+import { EmailSignInError } from "@auth/core/errors";
 import { eq } from "drizzle-orm";
 import NextAuth from "next-auth";
 import { Resend } from "resend";
 import { authConfig } from "@/auth.config";
+import {
+  getAuthEmailFrom,
+  getResendApiKey,
+  isAuthDevelopment,
+} from "@/lib/auth-mail";
 import { getDb } from "@/db";
 import {
   adminUsers,
@@ -12,42 +18,53 @@ import {
   authVerificationTokens,
 } from "@/db/schema";
 
-const resend = process.env.RESEND_API_KEY
-  ? new Resend(process.env.RESEND_API_KEY)
-  : null;
-
 function createAdapter() {
   const dbUrl = process.env.DATABASE_URL ?? process.env.NEON_DATABASE_URL;
-  if (!dbUrl) {
+  if (!dbUrl?.trim()) {
+    console.error(
+      "[auth] DATABASE_URL is not set; email sign-in requires the database adapter.",
+    );
     return undefined;
   }
-  return DrizzleAdapter(getDb(), {
-    usersTable: authUsers,
-    accountsTable: authAccounts,
-    sessionsTable: authSessions,
-    verificationTokensTable: authVerificationTokens,
-  });
+  try {
+    return DrizzleAdapter(getDb(), {
+      usersTable: authUsers,
+      accountsTable: authAccounts,
+      sessionsTable: authSessions,
+      verificationTokensTable: authVerificationTokens,
+    });
+  } catch (error) {
+    console.error("[auth] Failed to create Drizzle adapter:", error);
+    return undefined;
+  }
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  secret: process.env.AUTH_SECRET,
   adapter: createAdapter(),
   providers: [
     {
       id: "email",
       type: "email",
       name: "Email",
-      from: process.env.EMAIL_FROM ?? "admin@chordslanka.lk",
+      from: getAuthEmailFrom(),
       maxAge: 15 * 60,
       async sendVerificationRequest({ identifier: email, url }) {
-        if (!resend) {
-          if (process.env.NODE_ENV === "development") {
+        const apiKey = getResendApiKey();
+        if (!apiKey) {
+          if (isAuthDevelopment()) {
             console.info("[auth] Magic link (no RESEND_API_KEY):", url);
             return;
           }
-          throw new Error("RESEND_API_KEY is not configured");
+          console.error("[auth] RESEND_API_KEY is not set in production");
+          throw new EmailSignInError(
+            "RESEND_API_KEY is not configured. Add it in Vercel env vars.",
+          );
         }
-        const from = process.env.EMAIL_FROM ?? "onboarding@resend.dev";
+
+        const resend = new Resend(apiKey);
+        const from = getAuthEmailFrom();
         const { error } = await resend.emails.send({
           from,
           to: email,
@@ -56,7 +73,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         if (error) {
           console.error("[auth] Resend error:", error);
-          throw new Error(error.message);
+          throw new EmailSignInError(error.message);
         }
       },
     },
@@ -69,13 +86,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!process.env.DATABASE_URL && !process.env.NEON_DATABASE_URL) {
         return false;
       }
-      const db = getDb();
-      const rows = await db
-        .select()
-        .from(adminUsers)
-        .where(eq(adminUsers.email, email))
-        .limit(1);
-      return rows.length > 0;
+      try {
+        const db = getDb();
+        const rows = await db
+          .select()
+          .from(adminUsers)
+          .where(eq(adminUsers.email, email))
+          .limit(1);
+        return rows.length > 0;
+      } catch (error) {
+        console.error("[auth] Admin allowlist check failed:", error);
+        return false;
+      }
     },
   },
 });

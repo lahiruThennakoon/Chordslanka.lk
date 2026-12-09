@@ -7,7 +7,12 @@ type PageProps = {
 };
 
 export default async function AdminSignInPage({ searchParams }: PageProps) {
-  const session = await auth();
+  let session = null;
+  try {
+    session = await auth();
+  } catch (error) {
+    console.error("[admin/signin] session lookup failed:", error);
+  }
   if (session?.user) {
     redirect("/admin/queue");
   }

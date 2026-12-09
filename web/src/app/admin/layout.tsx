@@ -8,7 +8,12 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
+  let session = null;
+  try {
+    session = await auth();
+  } catch (error) {
+    console.error("[admin/layout] session lookup failed:", error);
+  }
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900">
