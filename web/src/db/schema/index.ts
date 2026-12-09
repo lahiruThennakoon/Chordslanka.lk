@@ -7,3 +7,4 @@ export * from "./song-persons";
 export * from "./submissions";
 export * from "./submission-files";
 export * from "./blob-objects";
+export * from "./upload-rate-limits";

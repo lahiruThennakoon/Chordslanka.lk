@@ -1,0 +1,52 @@
+import type { Db } from "@/db";
+import { submissionFiles, submissions } from "@/db/schema";
+import type { BlobStore } from "@/lib/storage/blob-store";
+import { submissionFileKey } from "@/lib/storage/keys";
+
+export type CreatePublicSubmissionInput = {
+  title: string;
+  artist: string;
+  contributorName: string;
+  file: {
+    buffer: Buffer;
+    mimeType: string;
+    originalFilename: string;
+    sizeBytes: number;
+  };
+};
+
+export async function createPublicSubmission(
+  db: Db,
+  blobs: BlobStore,
+  input: CreatePublicSubmissionInput,
+) {
+  const [sub] = await db
+    .insert(submissions)
+    .values({
+      title: input.title,
+      artistName: input.artist,
+      contributorName: input.contributorName,
+      status: "pending",
+      sourceBadge: "public",
+    })
+    .returning({ id: submissions.id });
+
+  const filename =
+    input.file.originalFilename.replace(/[/\\]/g, "_") || "upload.bin";
+  const storageKey = submissionFileKey(sub.id, filename);
+
+  await blobs.put(storageKey, input.file.buffer, {
+    contentType: input.file.mimeType,
+    sizeBytes: input.file.sizeBytes,
+  });
+
+  await db.insert(submissionFiles).values({
+    submissionId: sub.id,
+    storageKey,
+    sizeBytes: input.file.sizeBytes,
+    mimeType: input.file.mimeType,
+    originalFilename: filename,
+  });
+
+  return { submissionId: sub.id };
+}

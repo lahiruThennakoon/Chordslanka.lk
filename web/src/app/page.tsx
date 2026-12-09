@@ -10,13 +10,19 @@ export default function Home() {
           <span className="whitespace-nowrap">chordslanka.lk</span>
         </p>
         <p className="mt-6 text-sm text-zinc-500">
-          Public song library and contributor uploads are coming soon. Staff can
-          sign in below.
+          Upload chord sheets for the library or sign in as staff to review
+          submissions.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link
-            href="/admin/signin"
+            href="/upload"
             className="rounded-md bg-zinc-900 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-zinc-800"
+          >
+            Upload a song
+          </Link>
+          <Link
+            href="/admin/signin"
+            className="rounded-md border border-zinc-300 px-4 py-2.5 text-center text-sm font-medium hover:bg-white"
           >
             Admin sign in
           </Link>

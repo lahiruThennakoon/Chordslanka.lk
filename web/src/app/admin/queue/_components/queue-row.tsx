@@ -30,14 +30,20 @@ export function QueueRow({ row }: { row: PendingSubmissionRow }) {
       <td className="px-3 py-3 text-sm text-zinc-500">{formatDate(row.createdAt)}</td>
       <td className="px-3 py-3 text-sm">
         {row.hasFile ? (
-          <a
-            href={`/api/admin/submissions/${row.id}/file`}
-            className="text-zinc-900 underline hover:text-zinc-600"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {row.originalFilename ?? "Download"}
-          </a>
+          <span className="flex flex-col gap-0.5">
+            <a
+              href={`/api/admin/submissions/${row.id}/file`}
+              className="text-zinc-900 underline hover:text-zinc-600"
+            >
+              {row.originalFilename ?? "View file"}
+            </a>
+            <a
+              href={`/api/admin/submissions/${row.id}/file?download=1`}
+              className="text-xs text-zinc-500 underline hover:text-zinc-700"
+            >
+              Download
+            </a>
+          </span>
         ) : (
           <span className="text-zinc-400">—</span>
         )}

@@ -38,11 +38,22 @@ export async function GET(_request: Request, context: RouteContext) {
     return NextResponse.json({ error: "blob_missing" }, { status: 404 });
   }
 
+  const url = new URL(_request.url);
+  const forceDownload = url.searchParams.get("download") === "1";
+  const safeName = file.originalFilename.replace(/[^\w.\- ()]/g, "_");
+  const inline =
+    !forceDownload &&
+    (file.mimeType.startsWith("text/") || file.mimeType === "application/pdf");
+  const disposition = inline
+    ? `inline; filename="${safeName}"`
+    : `attachment; filename="${safeName}"`;
+
   return new NextResponse(new Uint8Array(data), {
     headers: {
       "Content-Type": file.mimeType,
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(file.originalFilename)}"`,
-      "Content-Length": String(file.sizeBytes),
+      "Content-Disposition": disposition,
+      "Content-Length": String(data.length),
+      "Cache-Control": "private, no-store",
     },
   });
 }

@@ -2,13 +2,23 @@
 
 Next.js application for **chordslanka.lk** (public site + `/admin`).
 
-## M0 (current)
+## Features
+
+### M0
 
 - Drizzle schema + migration `drizzle/0000_m0_init.sql`
 - File payloads in Neon Postgres table `blob_objects` (keys on `submission_files.storage_key`)
 - Auth.js magic-link admin auth (allowlist in `admin_users`)
 - Admin pages: `/admin`, `/admin/signin`, `/admin/queue` (empty state)
 - APIs: `POST /api/admin/submissions/:id/approve`, `POST /api/admin/submissions/:id/reject`
+
+### M1
+- Admin review queue at `/admin/queue`
+
+### M2
+- Public upload at `/upload` (title, artist, contributor, file ≤ 1 MB)
+- Rate limit: 5/hour, 20/day per IP (Neon `upload_rate_limits` table)
+- Optional Turnstile when `TURNSTILE_ENABLED=true`
 
 ## Setup
 
