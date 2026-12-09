@@ -8,6 +8,19 @@ export function getResendApiKey(): string | undefined {
   return key || undefined;
 }
 
+/** True for `next dev` and other non-production local runs (terminal magic link). */
 export function isAuthDevelopment(): boolean {
-  return process.env.NODE_ENV === "development";
+  if (process.env.NODE_ENV === "development") {
+    return true;
+  }
+  const authUrl = process.env.AUTH_URL?.trim();
+  if (!authUrl) {
+    return false;
+  }
+  try {
+    const host = new URL(authUrl).hostname;
+    return host === "localhost" || host === "127.0.0.1";
+  } catch {
+    return false;
+  }
 }

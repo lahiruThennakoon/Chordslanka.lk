@@ -51,12 +51,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       from: getAuthEmailFrom(),
       maxAge: 15 * 60,
       async sendVerificationRequest({ identifier: email, url }) {
+        if (isAuthDevelopment()) {
+          console.info("[auth] Magic link (dev):", url);
+          return;
+        }
+
         const apiKey = getResendApiKey();
         if (!apiKey) {
-          if (isAuthDevelopment()) {
-            console.info("[auth] Magic link (no RESEND_API_KEY):", url);
-            return;
-          }
           console.error("[auth] RESEND_API_KEY is not set in production");
           throw new EmailSignInError(
             "RESEND_API_KEY is not configured. Add it in Vercel env vars.",
