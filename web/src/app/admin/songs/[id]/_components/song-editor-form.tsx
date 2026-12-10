@@ -44,6 +44,8 @@ export function SongEditorForm({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastSavedStatus, setLastSavedStatus] =
+    useState<EditableSongStatus>(initialStatus);
 
   function updateLine(index: number, patch: Partial<SongLine>) {
     setLines((prev) =>
@@ -75,7 +77,12 @@ export function SongEditorForm({
     });
     setSaving(false);
     if (result.ok) {
-      setMessage("Saved.");
+      setLastSavedStatus(status);
+      setMessage(
+        status === "published"
+          ? "Saved. You can open the public page preview."
+          : `Saved. Public preview is only available when status is Published (currently ${status}).`,
+      );
       return;
     }
     setError(
@@ -178,18 +185,33 @@ export function SongEditorForm({
         >
           {saving ? "Saving…" : "Save song"}
         </button>
-        <Link
-          href={`/songs/${songId}`}
-          className="rounded-md border border-zinc-300 px-4 py-2 text-sm hover:bg-white"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Preview public page
-        </Link>
+        {lastSavedStatus === "published" ? (
+          <Link
+            href={`/songs/${songId}`}
+            className="rounded-md border border-zinc-300 px-4 py-2 text-sm hover:bg-white"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Preview public page
+          </Link>
+        ) : (
+          <span
+            className="cursor-not-allowed rounded-md border border-zinc-200 px-4 py-2 text-sm text-zinc-400"
+            title="Set status to Published and save first"
+          >
+            Preview public page
+          </span>
+        )}
         <Link href="/admin/queue" className="px-4 py-2 text-sm text-zinc-600 hover:text-zinc-900">
           Back to queue
         </Link>
       </div>
+      <p className="text-xs text-zinc-500">
+        Public URL <code className="text-zinc-700">/songs/{songId}</code> only
+        works after <strong>Save song</strong> with status{" "}
+        <strong>Published</strong>. Draft, hidden, and removed show 404 to
+        visitors.
+      </p>
     </form>
   );
 }
