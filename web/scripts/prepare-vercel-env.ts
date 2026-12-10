@@ -29,6 +29,11 @@ if (resend) {
   lines.push(`RESEND_API_KEY=${resend}`);
 }
 
+const cronSecret = process.env.CRON_SECRET?.trim();
+if (cronSecret) {
+  lines.push(`CRON_SECRET=${cronSecret}`);
+}
+
 if (process.env.TURNSTILE_ENABLED?.trim()) {
   lines.push(`TURNSTILE_ENABLED=${process.env.TURNSTILE_ENABLED.trim()}`);
 }
