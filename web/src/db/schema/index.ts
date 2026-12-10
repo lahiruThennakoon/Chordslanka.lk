@@ -8,3 +8,4 @@ export * from "./submissions";
 export * from "./submission-files";
 export * from "./blob-objects";
 export * from "./upload-rate-limits";
+export * from "./extraction-jobs";

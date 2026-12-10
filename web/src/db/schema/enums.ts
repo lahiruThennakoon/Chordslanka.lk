@@ -23,3 +23,10 @@ export const personRoleEnum = pgEnum("person_role", [
   "melodist",
   "singer",
 ]);
+
+export const extractionJobStatusEnum = pgEnum("extraction_job_status", [
+  "queued",
+  "processing",
+  "succeeded",
+  "failed",
+]);

@@ -37,6 +37,7 @@ export default async function AdminQueuePage() {
                 <th className="px-3 py-2">Artist</th>
                 <th className="px-3 py-2">Contributor</th>
                 <th className="px-3 py-2">Submitted</th>
+                <th className="px-3 py-2">Extraction</th>
                 <th className="px-3 py-2">File</th>
                 <th className="px-3 py-2">Actions</th>
               </tr>

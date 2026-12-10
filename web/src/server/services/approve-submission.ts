@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
+  extractionJobs,
   persons,
   songPersons,
   songs,
   submissions,
 } from "@/db/schema";
+import { emptySongContent, parseSongContent, type SongContent } from "@/lib/song-content";
 import { normalizeName } from "@/lib/normalize-name";
 import { findPublishedDuplicate } from "./duplicate-warning";
 
@@ -50,6 +52,19 @@ export async function approveSubmission(
   const songSource =
     submission.sourceBadge === "legacy" ? "legacy" : "public";
 
+  let initialContent: SongContent = emptySongContent;
+  if (submission.sourceBadge === "legacy") {
+    const jobRows = await db
+      .select({ resultPreview: extractionJobs.resultPreview })
+      .from(extractionJobs)
+      .where(eq(extractionJobs.submissionId, submissionId))
+      .limit(1);
+    const preview = jobRows[0]?.resultPreview;
+    if (preview) {
+      initialContent = parseSongContent(preview);
+    }
+  }
+
   const [song] = await db
     .insert(songs)
     .values({
@@ -58,6 +73,7 @@ export async function approveSubmission(
       source: songSource,
       contributorName: submission.contributorName,
       artistDisplayName: submission.artistName,
+      contentJson: initialContent,
     })
     .returning({ id: songs.id });
 

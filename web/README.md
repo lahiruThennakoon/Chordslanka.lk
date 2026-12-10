@@ -32,6 +32,13 @@ Next.js application for **chordslanka.lk** (public site + `/admin`).
 - `/admin` — song counts by status + pending submission count
 - `/admin/songs` — browse and edit songs (latest 100 by update time)
 
+### Admin dashboard (Phase 8 v2) + M4 foundation
+- `/admin` — queue split (public/legacy), catalog by source, top artists, legacy job metrics
+- `/admin/legacy` — staff import JPG/PDF (≤1 MB) → pending legacy queue + extraction job
+- Cron `GET /api/cron/legacy-extract` (set `CRON_SECRET` on Vercel) or `npm run legacy:extract` locally
+- Migration `drizzle/0002_legacy_extraction.sql` — run `npm run db:migrate` on production Neon
+- Stub extractor today; wire `OPENAI_API_KEY` vision/OCR in a follow-up
+
 ## Setup
 
 ```bash

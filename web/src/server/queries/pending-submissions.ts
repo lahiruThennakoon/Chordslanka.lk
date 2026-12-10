@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import { submissionFiles, submissions } from "@/db/schema";
+import { extractionJobs, submissionFiles, submissions } from "@/db/schema";
 
 export type PendingSubmissionRow = {
   id: string;
@@ -11,6 +11,8 @@ export type PendingSubmissionRow = {
   createdAt: Date;
   hasFile: boolean;
   originalFilename: string | null;
+  extractionStatus: string | null;
+  extractionError: string | null;
 };
 
 export async function listPendingSubmissions(
@@ -25,11 +27,17 @@ export async function listPendingSubmissions(
       sourceBadge: submissions.sourceBadge,
       createdAt: submissions.createdAt,
       originalFilename: submissionFiles.originalFilename,
+      extractionStatus: extractionJobs.status,
+      extractionError: extractionJobs.lastError,
     })
     .from(submissions)
     .leftJoin(
       submissionFiles,
       eq(submissions.id, submissionFiles.submissionId),
+    )
+    .leftJoin(
+      extractionJobs,
+      eq(submissions.id, extractionJobs.submissionId),
     )
     .where(eq(submissions.status, "pending"))
     .orderBy(desc(submissions.createdAt));
@@ -38,5 +46,7 @@ export async function listPendingSubmissions(
     ...row,
     hasFile: row.originalFilename != null,
     originalFilename: row.originalFilename ?? null,
+    extractionStatus: row.extractionStatus ?? null,
+    extractionError: row.extractionError ?? null,
   }));
 }

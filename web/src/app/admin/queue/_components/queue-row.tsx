@@ -28,6 +28,28 @@ export function QueueRow({ row }: { row: PendingSubmissionRow }) {
       <td className="px-3 py-3 text-sm text-zinc-700">{row.artistName}</td>
       <td className="px-3 py-3 text-sm text-zinc-700">{row.contributorName}</td>
       <td className="px-3 py-3 text-sm text-zinc-500">{formatDate(row.createdAt)}</td>
+      <td className="px-3 py-3 text-xs text-zinc-600">
+        {row.sourceBadge === "legacy" ? (
+          row.extractionStatus ? (
+            <span
+              title={row.extractionError ?? undefined}
+              className={
+                row.extractionStatus === "failed"
+                  ? "text-red-700"
+                  : row.extractionStatus === "succeeded"
+                    ? "text-emerald-700"
+                    : "text-amber-800"
+              }
+            >
+              {row.extractionStatus}
+            </span>
+          ) : (
+            <span className="text-zinc-400">no job</span>
+          )
+        ) : (
+          <span className="text-zinc-400">—</span>
+        )}
+      </td>
       <td className="px-3 py-3 text-sm">
         {row.hasFile ? (
           <span className="flex flex-col gap-0.5">

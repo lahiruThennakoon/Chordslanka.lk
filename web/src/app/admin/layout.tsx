@@ -31,6 +31,9 @@ export default async function AdminLayout({
                 <Link href="/admin/songs" className="hover:text-zinc-900">
                   Songs
                 </Link>
+                <Link href="/admin/legacy" className="hover:text-zinc-900">
+                  Legacy
+                </Link>
               </nav>
             )}
           </div>
