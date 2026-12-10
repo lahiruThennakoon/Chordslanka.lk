@@ -1,0 +1,56 @@
+import { eq } from "drizzle-orm";
+import type { Db } from "@/db";
+import { songs } from "@/db/schema";
+import {
+  parseSongContent,
+  type SongContent,
+  songContentSchema,
+} from "@/lib/song-content";
+
+const editableStatuses = ["draft", "published", "hidden", "removed"] as const;
+export type EditableSongStatus = (typeof editableStatuses)[number];
+
+export type UpdateSongInput = {
+  content: SongContent;
+  status: EditableSongStatus;
+  keySignature?: string | null;
+};
+
+export type UpdateSongResult =
+  | { ok: true }
+  | { ok: false; error: "not_found" | "invalid_content" | "invalid_status" };
+
+export async function updateSong(
+  db: Db,
+  songId: string,
+  input: UpdateSongInput,
+): Promise<UpdateSongResult> {
+  if (!editableStatuses.includes(input.status)) {
+    return { ok: false, error: "invalid_status" };
+  }
+  const contentCheck = songContentSchema.safeParse(input.content);
+  if (!contentCheck.success) {
+    return { ok: false, error: "invalid_content" };
+  }
+
+  const existing = await db
+    .select({ id: songs.id })
+    .from(songs)
+    .where(eq(songs.id, songId))
+    .limit(1);
+  if (existing.length === 0) {
+    return { ok: false, error: "not_found" };
+  }
+
+  await db
+    .update(songs)
+    .set({
+      contentJson: parseSongContent(contentCheck.data),
+      status: input.status,
+      keySignature: input.keySignature?.trim() || null,
+      updatedAt: new Date(),
+    })
+    .where(eq(songs.id, songId));
+
+  return { ok: true };
+}

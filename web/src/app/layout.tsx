@@ -13,7 +13,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteUrl =
+  process.env.AUTH_URL?.trim() || "https://chordslanka.lk";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Chordslanka",
   description: "Chord learning for Sri Lanka — chordslanka.lk",
 };

@@ -11,6 +11,7 @@ export type AdminAuthEnvStatus = {
   hasResendKey: boolean;
   authUrl: string | null;
   emailFrom: string;
+  emailFromIncludesResendDev: boolean;
 };
 
 type SignInFormProps = {
@@ -53,8 +54,15 @@ export function SignInForm({
       if (result?.error) {
         const code = result.error;
         if (envStatus.isProduction) {
+          const resendFromHint =
+            envStatus.emailFrom.includes("@chordslanka.lk") &&
+            !envStatus.emailFromIncludesResendDev
+              ? " If EMAIL_FROM uses @chordslanka.lk, verify the domain in Resend (SPF/DKIM) or temporarily set EMAIL_FROM=onboarding@resend.dev and redeploy."
+              : envStatus.emailFromIncludesResendDev
+                ? " With onboarding@resend.dev, Resend only delivers to the email on your Resend account."
+                : "";
           setError(
-            `Couldn't send the magic link (${code}). On Vercel Production env: DATABASE_URL, AUTH_SECRET, AUTH_URL (exact site URL), RESEND_API_KEY, EMAIL_FROM=${envStatus.emailFrom} — then redeploy. Resend sandbox only sends to your Resend account email.`,
+            `Couldn't send the magic link (${code}). Check Vercel Production: DATABASE_URL, AUTH_SECRET, AUTH_URL, RESEND_API_KEY, EMAIL_FROM=${envStatus.emailFrom} — then redeploy.${resendFromHint}`,
           );
         } else {
           setError(
@@ -101,6 +109,7 @@ export function SignInForm({
           <li>
             AUTH_URL: {envStatus.authUrl ?? "missing (required on Vercel)"}
           </li>
+          <li>EMAIL_FROM: {envStatus.emailFrom}</li>
         </ul>
       ) : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

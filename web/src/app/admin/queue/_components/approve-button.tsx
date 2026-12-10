@@ -28,7 +28,7 @@ export function ApproveButton({
 
     if (result.ok) {
       setOpen(false);
-      router.refresh();
+      router.push(`/admin/songs/${result.songId}`);
       return;
     }
 

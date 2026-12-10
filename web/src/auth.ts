@@ -77,7 +77,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         if (error) {
           console.error("[auth] Resend error:", error);
-          throw new EmailSignInError(error.message);
+          const msg = error.message ?? "Resend rejected the send.";
+          const hint =
+            from.includes("@chordslanka.lk") &&
+            !from.includes("onboarding@resend.dev")
+              ? `${msg} Verify chordslanka.lk in Resend or set EMAIL_FROM=onboarding@resend.dev in Vercel.`
+              : msg;
+          throw new EmailSignInError(hint);
         }
       },
     },

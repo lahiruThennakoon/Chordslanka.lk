@@ -20,6 +20,11 @@ Next.js application for **chordslanka.lk** (public site + `/admin`).
 - Rate limit: 5/hour, 20/day per IP (Neon `upload_rate_limits` table)
 - Optional Turnstile when `TURNSTILE_ENABLED=true`
 
+### M3
+- Admin song editor at `/admin/songs/[id]` (lyric + chord lines, status, key)
+- Public published song page at `/songs/[id]` (contributor when published)
+- Approve from queue opens the editor for the new song
+
 ## Setup
 
 ```bash
@@ -52,3 +57,65 @@ npm run prepare:vercel-env
 ```
 
 Then Vercel → **Settings** → **Environment Variables** → **Import .env** → `vercel-env.import` → **Production** → redeploy.
+
+## Custom domain — chordslanka.lk
+
+Do these in order after the Vercel project is linked to GitHub and deploys successfully on `*.vercel.app`.
+
+### 1. Vercel — attach the domain
+
+1. Vercel → your project → **Settings** → **Domains**.
+2. Add **`chordslanka.lk`** (apex).
+3. Add **`www.chordslanka.lk`** and set it to **redirect** to `chordslanka.lk` (recommended).
+4. Copy the **DNS records** Vercel shows (exact values depend on your registrar).
+
+Typical records at your **.lk registrar** (DNS panel for chordslanka.lk):
+
+| Host | Type | Value |
+|------|------|--------|
+| `@` (apex) | **A** | `76.76.21.21` |
+| `www` | **CNAME** | `cname.vercel-dns.com` |
+
+If the registrar does not support apex **A** records, use **Vercel nameservers** instead (Vercel Domains UI → “Use Vercel DNS” and point the domain’s NS at your registrar).
+
+Wait for DNS (often 5–60 minutes; .lk can take longer). Vercel should show **Valid Configuration** for both hostnames.
+
+### 2. Production env — canonical URL
+
+In Vercel → **Environment Variables** → **Production**:
+
+| Variable | Value |
+|----------|--------|
+| `AUTH_URL` | `https://chordslanka.lk` (no trailing slash) |
+| `RESEND_API_KEY` | your Resend API key |
+| `EMAIL_FROM` | see step 3 |
+
+Redeploy after any change. Magic links in email **must** use this URL (not `*.vercel.app`).
+
+Optional in local `web/.env` when regenerating imports:
+
+```bash
+VERCEL_PRODUCTION_URL=https://chordslanka.lk
+npm run prepare:vercel-env
+```
+
+### 3. Resend — email on your domain
+
+Until the domain is verified, keep `EMAIL_FROM=onboarding@resend.dev` (sandbox only sends to your Resend account email).
+
+For real admin addresses:
+
+1. [Resend](https://resend.com/domains) → **Add domain** → `chordslanka.lk`.
+2. Add the **SPF / DKIM** (and any **MX** if shown) records in the **same DNS zone** as step 1.
+3. When Resend shows **Verified**, set e.g. `EMAIL_FROM=Chordslanka Admin <admin@chordslanka.lk>` in Vercel Production and redeploy.
+
+### 4. Smoke test
+
+- [ ] `https://chordslanka.lk` loads the home page (SSL padlock).
+- [ ] `https://www.chordslanka.lk` redirects to apex (if configured).
+- [ ] `/admin/signin` → checklist shows `AUTH_URL: https://chordslanka.lk` and `RESEND_API_KEY: set`.
+- [ ] Magic link email arrives; link host is `chordslanka.lk`, sign-in works.
+
+### 5. Registrar notes (.lk)
+
+You manage DNS where you bought the domain (e.g. registrar portal or NIC-linked panel). You do **not** need to change nameservers unless you choose Vercel DNS. Keep one DNS zone authoritative—do not duplicate conflicting A/CNAME records elsewhere.

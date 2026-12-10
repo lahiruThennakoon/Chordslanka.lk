@@ -12,5 +12,8 @@ export function getAdminAuthEnvStatus() {
     hasResendKey: !!getResendApiKey(),
     authUrl: process.env.AUTH_URL?.trim() || null,
     emailFrom: getAuthEmailFrom(),
+    emailFromIncludesResendDev: getAuthEmailFrom().includes(
+      "onboarding@resend.dev",
+    ),
   };
 }
