@@ -9,7 +9,10 @@ import {
   getResendApiKey,
   isAuthDevelopment,
 } from "@/lib/auth-mail";
+import { ensureAuthUrl } from "@/lib/ensure-auth-url";
 import { getDb } from "@/db";
+
+ensureAuthUrl();
 import {
   adminUsers,
   authAccounts,

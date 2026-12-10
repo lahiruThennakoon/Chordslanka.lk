@@ -4,14 +4,25 @@ import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { verifyAdminAllowlist } from "./actions";
 
+export type AdminAuthEnvStatus = {
+  isProduction: boolean;
+  hasDatabaseUrl: boolean;
+  hasAuthSecret: boolean;
+  hasResendKey: boolean;
+  authUrl: string | null;
+  emailFrom: string;
+};
+
 type SignInFormProps = {
   callbackUrl: string;
   configuredAdminEmail?: string;
+  envStatus: AdminAuthEnvStatus;
 };
 
 export function SignInForm({
   callbackUrl,
   configuredAdminEmail,
+  envStatus,
 }: SignInFormProps) {
   const [email, setEmail] = useState(configuredAdminEmail ?? "");
   const [loading, setLoading] = useState(false);
@@ -40,9 +51,16 @@ export function SignInForm({
         callbackUrl,
       });
       if (result?.error) {
-        setError(
-          "Couldn't send the magic link. Restart npm run dev after .env changes, then check the terminal for [auth] Magic link, or set RESEND_API_KEY.",
-        );
+        const code = result.error;
+        if (envStatus.isProduction) {
+          setError(
+            `Couldn't send the magic link (${code}). On Vercel Production env: DATABASE_URL, AUTH_SECRET, AUTH_URL (exact site URL), RESEND_API_KEY, EMAIL_FROM=${envStatus.emailFrom} — then redeploy. Resend sandbox only sends to your Resend account email.`,
+          );
+        } else {
+          setError(
+            `Couldn't send the magic link (${code}). Restart npm run dev and check the terminal for [auth] Magic link (dev).`,
+          );
+        }
         return;
       }
       window.location.href = `/admin/signin?check=email&callbackUrl=${encodeURIComponent(callbackUrl)}`;
@@ -74,6 +92,16 @@ export function SignInForm({
         <p className="text-xs text-zinc-500">
           Allowlisted admin from env: {configuredAdminEmail}
         </p>
+      ) : null}
+      {envStatus.isProduction ? (
+        <ul className="text-xs text-zinc-500">
+          <li>DATABASE_URL: {envStatus.hasDatabaseUrl ? "set" : "missing"}</li>
+          <li>AUTH_SECRET: {envStatus.hasAuthSecret ? "set" : "missing"}</li>
+          <li>RESEND_API_KEY: {envStatus.hasResendKey ? "set" : "missing"}</li>
+          <li>
+            AUTH_URL: {envStatus.authUrl ?? "missing (required on Vercel)"}
+          </li>
+        </ul>
       ) : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <button
