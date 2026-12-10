@@ -28,6 +28,10 @@ Next.js application for **chordslanka.lk** (public site + `/admin`).
 ### M5 (search v1)
 - Public search at `/search` — title or artist, **published** songs only (case-insensitive partial match)
 
+### Admin dashboard (Phase 8 v1)
+- `/admin` — song counts by status + pending submission count
+- `/admin/songs` — browse and edit songs (latest 100 by update time)
+
 ## Setup
 
 ```bash
