@@ -25,6 +25,9 @@ Next.js application for **chordslanka.lk** (public site + `/admin`).
 - Public published song page at `/songs/[id]` (contributor when published)
 - Approve from queue opens the editor for the new song
 
+### M5 (search v1)
+- Public search at `/search` — title or artist, **published** songs only (case-insensitive partial match)
+
 ## Setup
 
 ```bash
