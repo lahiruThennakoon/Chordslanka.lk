@@ -77,6 +77,7 @@ export async function runSongAiExtractionAction(songId: string) {
     note: result.note,
     content: result.content,
     transcript: result.transcript,
+    ocrMeta: result.note,
   };
 }
 

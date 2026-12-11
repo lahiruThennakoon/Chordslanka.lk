@@ -46,7 +46,23 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
     setLoading("run");
     setError(null);
     setMessage(null);
-    const result = await runSongAiExtractionAction(props.songId);
+    let result: Awaited<ReturnType<typeof runSongAiExtractionAction>>;
+    try {
+      const res = await fetch(`/api/admin/songs/${props.songId}/run-extraction`, {
+        method: "POST",
+      });
+      result = (await res.json()) as typeof result;
+      if (!res.ok && result.ok !== false) {
+        result = {
+          ok: false,
+          error: "extraction_failed",
+          message: res.statusText,
+          status: "failed",
+        };
+      }
+    } catch {
+      result = await runSongAiExtractionAction(props.songId);
+    }
     setLoading(null);
     if (!result.ok) {
       setError(
@@ -59,9 +75,14 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
     }
     if (result.transcript) {
       setTranscript(result.transcript);
+    } else {
+      setError(
+        "No OCR text returned. Try EXTRACTION_OCR_ENGINE=tesseract on the server, or type the sheet manually.",
+      );
+      return;
     }
     setMessage(
-      `OCR draft ready (${result.lineCount} line preview). Fix every Sinhala word in the box below, then Apply parse — editor is not overwritten until you do.`,
+      `${result.ocrMeta ?? "OCR done"}. Edit the text box to match the PDF, then Apply parse.`,
     );
     router.refresh();
   }
@@ -167,9 +188,9 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
       </ul>
       {props.isPdf ? (
         <p className="mt-3 text-xs text-amber-900">
-          <strong>PDF:</strong> We rasterize each page (up to 3 by default) and send
-          PNGs to vision. Use <strong>Run AI extraction</strong>, then{" "}
-          <strong>Load extracted lines</strong> and save.
+          <strong>PDF:</strong> Pages are rasterized and OCR’d (Tesseract Sinhala +
+          OpenAI when configured). Use <strong>Run AI extraction</strong>, fix the OCR
+          box, <strong>Apply parse</strong>, then save.
         </p>
       ) : null}
       {!props.supportsVision && !props.isPdf && props.mimeType ? (

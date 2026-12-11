@@ -15,6 +15,12 @@ import {
   pickBestStructuredContent,
   scoreTranscriptParse,
 } from "./parse-monospace-chord-sheet";
+import {
+  embeddedPdfTextIsUsable,
+  extractEmbeddedPdfText,
+} from "./pdf-extract-text";
+import { countSinhalaLetters, getOcrEngineMode, transcribeChordSheetImage } from "./ocr-engine";
+import { sanitizeOcrTranscript } from "./sanitize-ocr-text";
 import { snapLyricsToTranscript } from "./snap-lyrics-to-transcript";
 import {
   normalizeExtractedContent,
@@ -50,10 +56,25 @@ export function isLegacyVisionMime(mimeType: string | null): boolean {
 }
 
 export type ExtractLegacyResult =
-  | { mode: "openai"; content: SongContent; transcript: string | null }
-  | { mode: "stub"; content: SongContent; reason: string; transcript: null };
+  | {
+      mode: "openai";
+      content: SongContent;
+      transcript: string | null;
+      ocrMeta: string | null;
+    }
+  | { mode: "stub"; content: SongContent; reason: string; transcript: null; ocrMeta: null };
 
-type ExtractionOutput = { content: SongContent; transcript: string | null };
+type ExtractionOutput = {
+  content: SongContent;
+  transcript: string | null;
+  ocrMeta: string | null;
+};
+
+function canRunMonospaceWithoutOpenAi(): boolean {
+  if (getExtractionStrategy() !== "monospace") return false;
+  const ocr = getOcrEngineMode();
+  return ocr === "tesseract" || ocr === "auto";
+}
 
 export async function extractLegacyContent(
   fileBuffer: Buffer,
@@ -61,12 +82,13 @@ export async function extractLegacyContent(
   context: LegacyFileContext,
 ): Promise<ExtractLegacyResult> {
   const apiKey = getOpenAiApiKey();
-  if (!apiKey) {
+  if (!apiKey && !canRunMonospaceWithoutOpenAi()) {
     return {
       mode: "stub",
-      reason: "OPENAI_API_KEY not set",
+      reason: "OPENAI_API_KEY not set (set EXTRACTION_OCR_ENGINE=tesseract for local OCR only)",
       content: buildStubExtractionPreview(context),
       transcript: null,
+      ocrMeta: null,
     };
   }
 
@@ -80,6 +102,7 @@ export async function extractLegacyContent(
       reason: `MIME ${mimeType ?? "unknown"} not supported for extraction`,
       content: buildStubExtractionPreview(context),
       transcript: null,
+      ocrMeta: null,
     };
   }
 
@@ -87,7 +110,12 @@ export async function extractLegacyContent(
     const output = isPdf
       ? await extractPdfWithOpenAi(apiKey, fileBuffer, context)
       : await extractWithOpenAi(apiKey, fileBuffer, normalizedMime, context);
-    return { mode: "openai", content: output.content, transcript: output.transcript };
+    return {
+      mode: "openai",
+      content: output.content,
+      transcript: output.transcript,
+      ocrMeta: output.ocrMeta,
+    };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "OpenAI extraction failed";
@@ -100,98 +128,57 @@ function mergeExtractedContents(parts: SongContent[]): SongContent {
   return { version: 1, lines };
 }
 
-async function extractPdfWithOpenAi(
-  apiKey: string,
-  pdfBuffer: Buffer,
-  context: LegacyFileContext,
-): Promise<ExtractionOutput> {
-  const pages = await rasterizePdfToPngPages(pdfBuffer);
-  const parts: SongContent[] = [];
-  const transcripts: string[] = [];
-  for (let index = 0; index < pages.length; index++) {
-    const pageContext: LegacyFileContext = {
-      ...context,
-      originalFilename: context.originalFilename
-        ? `${context.originalFilename} (page ${index + 1})`
-        : `page ${index + 1}`,
-    };
-    const pageHint =
-      pages.length > 1
-        ? `This image is page ${index + 1} of ${pages.length} of the chord sheet.`
-        : undefined;
-    const pageOutput = await extractWithOpenAi(
-      apiKey,
-      pages[index]!,
-      "image/png",
-      pageContext,
-      pageHint,
-    );
-    parts.push(pageOutput.content);
-    if (pageOutput.transcript) transcripts.push(pageOutput.transcript);
-  }
-  const merged = mergeExtractedContents(parts);
-  if (merged.lines.length === 0) {
-    throw new Error("Model returned no lyric/chord lines from PDF");
-  }
-  return {
-    content: merged,
-    transcript: transcripts.length > 0 ? transcripts.join("\n\n--- page ---\n\n") : null,
-  };
-}
-
-async function extractWithOpenAi(
-  apiKey: string,
-  fileBuffer: Buffer,
-  mimeType: string,
+async function outputFromTranscript(
+  apiKey: string | undefined,
+  rawTranscript: string,
+  ocrMeta: string,
   context: LegacyFileContext,
   pageHint?: string,
 ): Promise<ExtractionOutput> {
-  if (getExtractionStrategy() === "json") {
-    return extractStructuredJsonFromVision(
-      apiKey,
-      fileBuffer,
-      mimeType,
-      context,
-      pageHint,
-    );
-  }
-  return extractMonospacePipeline(
-    apiKey,
-    fileBuffer,
-    mimeType,
-    context,
-    pageHint,
-  );
-}
-
-async function extractMonospacePipeline(
-  apiKey: string,
-  fileBuffer: Buffer,
-  mimeType: string,
-  context: LegacyFileContext,
-  pageHint?: string,
-): Promise<ExtractionOutput> {
-  const visionImage = await optimizeImageBufferForVision(fileBuffer, mimeType);
-
-  const transcript = await callOpenAiVision({
-    apiKey,
-    fileBuffer: visionImage.buffer,
-    mimeType: visionImage.mimeType,
-    system:
-      "You transcribe printed Sinhala chord sheets to plain text exactly as seen. Never invent lyrics.",
-    userPrompt: buildMonospaceTranscriptionPrompt({
-      title: context.title,
-      artist: context.artistName,
-      pageHint,
-    }),
-    jsonMode: false,
-  });
-
+  const transcript = sanitizeOcrTranscript(rawTranscript);
   if (!transcript.trim()) {
-    throw new Error("OpenAI returned empty transcript");
+    throw new Error("Transcript empty after sanitization");
   }
 
   const parsed = normalizeExtractedContent(parseMonospaceChordSheet(transcript));
+  const parseScore = scoreTranscriptParse(transcript, parsed);
+
+  if (parsed.lines.length >= 2 && parseScore >= 0.35) {
+    const snapped = normalizeExtractedContent(
+      snapLyricsToTranscript(transcript, parsed),
+    );
+    return { content: snapped, transcript, ocrMeta };
+  }
+
+  if (!apiKey) {
+    if (parsed.lines.length > 0) {
+      return {
+        content: normalizeExtractedContent(
+          snapLyricsToTranscript(transcript, parsed),
+        ),
+        transcript,
+        ocrMeta,
+      };
+    }
+    throw new Error("Could not parse transcript into lines");
+  }
+
+  return finishMonospaceFromTranscript(apiKey, transcript, ocrMeta, parsed, parseScore);
+}
+
+async function finishMonospaceFromTranscript(
+  apiKey: string,
+  transcript: string,
+  ocrMeta: string,
+  parsed: SongContent,
+  parseScore: number,
+): Promise<ExtractionOutput> {
+  if (parsed.lines.length >= 3 && parseScore >= 0.45) {
+    const snapped = normalizeExtractedContent(
+      snapLyricsToTranscript(transcript, parsed),
+    );
+    return { content: snapped, transcript, ocrMeta };
+  }
 
   const structured = await callOpenAiText({
     apiKey,
@@ -212,29 +199,179 @@ async function extractMonospacePipeline(
   }
 
   const best = pickBestStructuredContent(transcript, candidates);
-  const bestScore = scoreTranscriptParse(transcript, best);
+  const snapped = normalizeExtractedContent(
+    snapLyricsToTranscript(transcript, best),
+  );
+  return { content: snapped, transcript, ocrMeta };
+}
 
-  let content = best;
+async function extractPdfWithOpenAi(
+  apiKey: string | undefined,
+  pdfBuffer: Buffer,
+  context: LegacyFileContext,
+): Promise<ExtractionOutput> {
+  try {
+    const embedded = await extractEmbeddedPdfText(pdfBuffer);
+    if (embedded && embeddedPdfTextIsUsable(embedded)) {
+      const sin = countSinhalaLetters(embedded);
+      return outputFromTranscript(
+        apiKey,
+        embedded,
+        `OCR: pdf-text (${sin} Sinhala letters, embedded font)`,
+        context,
+      );
+    }
+  } catch {
+    // Scanned PDF or no text layer — use raster OCR below.
+  }
+
+  const pages = await rasterizePdfToPngPages(pdfBuffer);
+  const parts: SongContent[] = [];
+  const transcripts: string[] = [];
+  const ocrMetas: string[] = [];
+  for (let index = 0; index < pages.length; index++) {
+    const pageContext: LegacyFileContext = {
+      ...context,
+      originalFilename: context.originalFilename
+        ? `${context.originalFilename} (page ${index + 1})`
+        : `page ${index + 1}`,
+    };
+    const pageHint =
+      pages.length > 1
+        ? `This image is page ${index + 1} of ${pages.length} of the chord sheet.`
+        : undefined;
+    const pageOutput = await extractWithOpenAi(
+      apiKey,
+      pages[index]!,
+      "image/png",
+      pageContext,
+      pageHint,
+    );
+    parts.push(pageOutput.content);
+    if (pageOutput.transcript) transcripts.push(pageOutput.transcript);
+    if (pageOutput.ocrMeta) ocrMetas.push(pageOutput.ocrMeta);
+  }
+  const merged = mergeExtractedContents(parts);
+  if (merged.lines.length === 0) {
+    throw new Error("Model returned no lyric/chord lines from PDF");
+  }
+  return {
+    content: merged,
+    transcript: transcripts.length > 0 ? transcripts.join("\n\n--- page ---\n\n") : null,
+    ocrMeta: ocrMetas.length > 0 ? ocrMetas.join(" | ") : null,
+  };
+}
+
+async function extractWithOpenAi(
+  apiKey: string | undefined,
+  fileBuffer: Buffer,
+  mimeType: string,
+  context: LegacyFileContext,
+  pageHint?: string,
+): Promise<ExtractionOutput> {
+  if (getExtractionStrategy() === "json" && !apiKey) {
+    throw new Error("OPENAI_API_KEY required for json extraction strategy");
+  }
+  if (getExtractionStrategy() === "json") {
+    return extractStructuredJsonFromVision(
+      apiKey!,
+      fileBuffer,
+      mimeType,
+      context,
+      pageHint,
+    );
+  }
+  return extractMonospacePipeline(
+    apiKey,
+    fileBuffer,
+    mimeType,
+    context,
+    pageHint,
+  );
+}
+
+async function extractMonospacePipeline(
+  apiKey: string | undefined,
+  fileBuffer: Buffer,
+  mimeType: string,
+  context: LegacyFileContext,
+  pageHint?: string,
+): Promise<ExtractionOutput> {
+  const visionImage = await optimizeImageBufferForVision(fileBuffer, mimeType);
+
+  const ocr = await transcribeChordSheetImage({
+    tesseractBuffer: fileBuffer,
+    openAiBuffer: visionImage.buffer,
+    mimeType: visionImage.mimeType,
+    openAiTranscribe: async (buffer, mime) => {
+      if (!apiKey) {
+        throw new Error("OPENAI_API_KEY not set");
+      }
+      return callOpenAiVision({
+        apiKey,
+        fileBuffer: buffer,
+        mimeType: mime,
+        system:
+          "You transcribe printed Sinhala chord sheets to plain text exactly as seen. Never invent lyrics.",
+        userPrompt: buildMonospaceTranscriptionPrompt({
+          title: context.title,
+          artist: context.artistName,
+          pageHint,
+        }),
+        jsonMode: false,
+      });
+    },
+  });
+
+  const transcript = sanitizeOcrTranscript(ocr.text);
+  const ocrMeta = `OCR: ${ocr.engine} (${ocr.sinhalaLetters} Sinhala letters, ${transcript.length} chars)`;
+
+  if (!transcript.trim()) {
+    throw new Error("OCR returned empty transcript");
+  }
+
+  const parsed = normalizeExtractedContent(parseMonospaceChordSheet(transcript));
+  const parseScore = scoreTranscriptParse(transcript, parsed);
+
+  if (parsed.lines.length >= 3 && parseScore >= 0.45 && (ocr.engine === "tesseract" || !apiKey)) {
+    const snapped = normalizeExtractedContent(
+      snapLyricsToTranscript(transcript, parsed),
+    );
+    return { content: snapped, transcript, ocrMeta };
+  }
+
+  if (!apiKey) {
+    return outputFromTranscript(apiKey, transcript, ocrMeta, context, pageHint);
+  }
+
+  const structured = await finishMonospaceFromTranscript(
+    apiKey,
+    transcript,
+    ocrMeta,
+    parsed,
+    parseScore,
+  );
+
+  const bestScore = scoreTranscriptParse(transcript, structured.content);
   if (bestScore < MIN_ACCEPTABLE_PARSE_SCORE) {
     try {
-      content = (
-        await extractStructuredJsonFromVision(
-          apiKey,
-          visionImage.buffer,
-          visionImage.mimeType,
-          context,
-          pageHint,
-        )
-      ).content;
+      const visionFallback = await extractStructuredJsonFromVision(
+        apiKey,
+        visionImage.buffer,
+        visionImage.mimeType,
+        context,
+        pageHint,
+      );
+      const snapped = normalizeExtractedContent(
+        snapLyricsToTranscript(transcript, visionFallback.content),
+      );
+      return { content: snapped, transcript, ocrMeta };
     } catch {
-      content = best;
+      return structured;
     }
   }
 
-  const snapped = normalizeExtractedContent(
-    snapLyricsToTranscript(transcript, content),
-  );
-  return { content: snapped, transcript };
+  return structured;
 }
 
 async function extractStructuredJsonFromVision(
@@ -268,7 +405,7 @@ async function extractStructuredJsonFromVision(
   if (normalized.lines.length === 0) {
     throw new Error("Model returned no lyric/chord lines");
   }
-  return { content: normalized, transcript: null };
+  return { content: normalized, transcript: null, ocrMeta: null };
 }
 
 async function callOpenAiVision(options: {

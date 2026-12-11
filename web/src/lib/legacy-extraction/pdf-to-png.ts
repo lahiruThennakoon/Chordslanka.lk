@@ -33,7 +33,7 @@ export function isPdfMime(mimeType: string | null | undefined): boolean {
 export function getPdfRenderScale(): number {
   const raw = process.env.LEGACY_PDF_RENDER_SCALE?.trim();
   const n = raw ? Number.parseFloat(raw) : 3;
-  return Number.isFinite(n) && n > 0 ? Math.min(n, 4) : 3;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 6) : 4;
 }
 
 export function getPdfMaxPages(): number {

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["@hyzyla/pdfium", "sharp"],
+  serverExternalPackages: ["@hyzyla/pdfium", "sharp", "tesseract.js"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

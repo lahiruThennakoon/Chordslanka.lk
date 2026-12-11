@@ -101,7 +101,7 @@ export async function runExtractionJobById(
     const preview = extracted.content;
     const extractionNote =
       extracted.mode === "openai"
-        ? null
+        ? extracted.ocrMeta
         : `Used stub fallback: ${extracted.reason}`;
 
     await db

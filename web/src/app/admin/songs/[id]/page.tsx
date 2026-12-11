@@ -1,8 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { getDb } from "@/db";
 
 export const instant = false;
-import { getDb } from "@/db";
+/** PDF OCR + Tesseract can exceed default serverless limits. */
+export const maxDuration = 120;
 import { parseSongContent } from "@/lib/song-content";
 import { getSongForAdmin } from "@/server/queries/admin-song";
 import { getSongSourceExtraction } from "@/server/queries/song-source-extraction";
