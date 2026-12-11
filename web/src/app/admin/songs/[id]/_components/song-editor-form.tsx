@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import type { EditableSongStatus } from "@/server/services/update-song";
 import {
+  DIVIDER_LINE,
   emptySongContent,
+  isDividerLine,
   type SongContent,
   type SongLine,
 } from "@/lib/song-content";
@@ -61,6 +63,18 @@ export function SongEditorForm({
 
   function addLine() {
     setLines((prev) => [...prev, { lyric: "", chords: "" }]);
+  }
+
+  function insertAfter(index: number, line: SongLine) {
+    setLines((prev) => [
+      ...prev.slice(0, index + 1),
+      line,
+      ...prev.slice(index + 1),
+    ]);
+  }
+
+  function addDivider() {
+    setLines((prev) => [...prev, { lyric: DIVIDER_LINE }]);
   }
 
   function removeLine(index: number) {
@@ -156,40 +170,96 @@ export function SongEditorForm({
         </label>
       </div>
 
-      <button
-        type="button"
-        onClick={() => addLine()}
-        className="text-sm text-zinc-700 underline hover:text-zinc-900"
-      >
-        Add line
-      </button>
+      <div className="flex flex-wrap gap-4">
+        <button
+          type="button"
+          onClick={() => addLine()}
+          className="text-sm text-zinc-700 underline hover:text-zinc-900"
+        >
+          Add line
+        </button>
+        <button
+          type="button"
+          onClick={() => addDivider()}
+          className="text-sm text-zinc-700 underline hover:text-zinc-900"
+        >
+          Add section break
+        </button>
+      </div>
       <div className="space-y-4">
-        {lines.map((line, index) => (
-          <div
-            key={index}
-            className="rounded-md border border-zinc-200 bg-white p-3 space-y-2"
-          >
-            <input
-              value={line.chords ?? ""}
-              onChange={(e) => updateLine(index, { chords: e.target.value })}
-              placeholder="Chords (e.g. Am  G  F)"
-              className="w-full font-mono text-sm text-emerald-800"
-            />
-            <input
-              value={line.lyric}
-              onChange={(e) => updateLine(index, { lyric: e.target.value })}
-              placeholder="Lyric line"
-              className="w-full font-mono text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => removeLine(index)}
-              className="text-xs text-red-600 hover:underline"
+        {lines.map((line, index) =>
+          isDividerLine(line.lyric) && !line.chords?.trim() ? (
+            <div
+              key={index}
+              className="rounded-md border border-dashed border-zinc-300 bg-zinc-50 p-3"
             >
-              Remove line
-            </button>
-          </div>
-        ))}
+              <div className="flex items-center gap-3">
+                <hr className="flex-1 border-zinc-400" />
+                <span className="text-xs uppercase tracking-wide text-zinc-500">
+                  Section break
+                </span>
+                <hr className="flex-1 border-zinc-400" />
+              </div>
+              <div className="mt-2 flex gap-4">
+                <button
+                  type="button"
+                  onClick={() => insertAfter(index, { lyric: "", chords: "" })}
+                  className="text-xs text-zinc-600 hover:underline"
+                >
+                  Add line below
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeLine(index)}
+                  className="text-xs text-red-600 hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              key={index}
+              className="rounded-md border border-zinc-200 bg-white p-3 space-y-2"
+            >
+              <input
+                value={line.chords ?? ""}
+                onChange={(e) => updateLine(index, { chords: e.target.value })}
+                placeholder="Chords (e.g. Am  G  F)"
+                className="w-full font-mono text-sm text-emerald-800"
+              />
+              <input
+                value={line.lyric}
+                onChange={(e) => updateLine(index, { lyric: e.target.value })}
+                placeholder="Lyric line"
+                className="w-full font-mono text-sm"
+              />
+              <div className="flex flex-wrap gap-4">
+                <button
+                  type="button"
+                  onClick={() => insertAfter(index, { lyric: "", chords: "" })}
+                  className="text-xs text-zinc-600 hover:underline"
+                >
+                  Add line below
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertAfter(index, { lyric: DIVIDER_LINE })}
+                  className="text-xs text-zinc-600 hover:underline"
+                >
+                  Add section break below
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeLine(index)}
+                  className="text-xs text-red-600 hover:underline"
+                >
+                  Remove line
+                </button>
+              </div>
+            </div>
+          ),
+        )}
       </div>
 
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}

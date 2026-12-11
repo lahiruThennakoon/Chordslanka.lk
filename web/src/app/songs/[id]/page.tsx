@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/db";
 
 export const instant = false;
-import { parseSongContent } from "@/lib/song-content";
+import {
+  isChordOnlyPlaceholder,
+  isDividerLine,
+  parseSongContent,
+} from "@/lib/song-content";
 import { getPublishedSong } from "@/server/queries/public-song";
 
 type PageProps = {
@@ -44,14 +48,20 @@ export default async function PublicSongPage({ params }: PageProps) {
           {content.lines.length === 0 ? (
             <p className="text-zinc-500 font-sans">Chord sheet coming soon.</p>
           ) : (
-            content.lines.map((line, i) => (
-              <div key={i} className="w-max min-w-full">
-                {line.chords?.trim() ? (
-                  <p className="whitespace-pre text-emerald-800">{line.chords}</p>
-                ) : null}
-                <p className="whitespace-pre">{line.lyric}</p>
-              </div>
-            ))
+            content.lines.map((line, i) => {
+              if (isDividerLine(line.lyric) && !line.chords?.trim()) {
+                return <hr key={i} className="border-zinc-300" />;
+              }
+              const lyric = isChordOnlyPlaceholder(line.lyric) ? "" : line.lyric;
+              return (
+                <div key={i} className="w-max min-w-full">
+                  {line.chords?.trim() ? (
+                    <p className="whitespace-pre text-emerald-800">{line.chords}</p>
+                  ) : null}
+                  {lyric ? <p className="whitespace-pre">{lyric}</p> : null}
+                </div>
+              );
+            })
           )}
         </article>
       </main>
