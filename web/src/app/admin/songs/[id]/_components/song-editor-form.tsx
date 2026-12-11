@@ -16,6 +16,43 @@ import {
   type SongExtractionPanelProps,
 } from "./song-extraction-panel";
 
+function MoveControls({
+  index,
+  total,
+  onMove,
+}: {
+  index: number;
+  total: number;
+  onMove: (index: number, delta: number) => void;
+}) {
+  const buttonClass =
+    "rounded border border-zinc-300 px-2 py-0.5 text-xs text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent";
+  return (
+    <span className="flex gap-1">
+      <button
+        type="button"
+        onClick={() => onMove(index, -1)}
+        disabled={index === 0}
+        title="Move up"
+        aria-label="Move up"
+        className={buttonClass}
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        onClick={() => onMove(index, 1)}
+        disabled={index === total - 1}
+        title="Move down"
+        aria-label="Move down"
+        className={buttonClass}
+      >
+        ↓
+      </button>
+    </span>
+  );
+}
+
 const statusOptions: { value: EditableSongStatus; label: string }[] = [
   { value: "published", label: "Published" },
   { value: "hidden", label: "Hidden" },
@@ -75,6 +112,16 @@ export function SongEditorForm({
 
   function addDivider() {
     setLines((prev) => [...prev, { lyric: DIVIDER_LINE }]);
+  }
+
+  function moveLine(index: number, delta: number) {
+    setLines((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
   }
 
   function removeLine(index: number) {
@@ -200,7 +247,12 @@ export function SongEditorForm({
                 </span>
                 <hr className="flex-1 border-zinc-400" />
               </div>
-              <div className="mt-2 flex gap-4">
+              <div className="mt-2 flex flex-wrap items-center gap-4">
+                <MoveControls
+                  index={index}
+                  total={lines.length}
+                  onMove={moveLine}
+                />
                 <button
                   type="button"
                   onClick={() => insertAfter(index, { lyric: "", chords: "" })}
@@ -234,7 +286,12 @@ export function SongEditorForm({
                 placeholder="Lyric line"
                 className="w-full font-mono text-sm"
               />
-              <div className="flex flex-wrap gap-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <MoveControls
+                  index={index}
+                  total={lines.length}
+                  onMove={moveLine}
+                />
                 <button
                   type="button"
                   onClick={() => insertAfter(index, { lyric: "", chords: "" })}
