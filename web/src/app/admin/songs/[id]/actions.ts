@@ -7,7 +7,14 @@ import {
   type EditableSongStatus,
   updateSong,
 } from "@/server/services/update-song";
-import { type SongContent, songContentSchema } from "@/lib/song-content";
+import { extractionJobs } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import {
+  parseSongContent,
+  type SongContent,
+  songContentSchema,
+} from "@/lib/song-content";
+import { runExtractionForSubmission } from "@/server/services/run-extraction-job";
 
 async function requireAdmin() {
   const session = await auth();
@@ -35,4 +42,72 @@ export async function saveSongEditorAction(
     return { ok: true as const };
   }
   return result;
+}
+
+export async function runSongAiExtractionAction(songId: string) {
+  const { session } = await requireAdmin();
+  if (!session) return { ok: false as const, error: "unauthorized" as const };
+
+  const db = getDb();
+  const { getSongSourceExtraction } = await import(
+    "@/server/queries/song-source-extraction"
+  );
+  const source = await getSongSourceExtraction(db, songId);
+  if (!source) {
+    return { ok: false as const, error: "no_source_file" as const };
+  }
+
+  const result = await runExtractionForSubmission(db, source.submissionId);
+  revalidatePath(`/admin/songs/${songId}`);
+
+  if (!result.ok) {
+    return {
+      ok: false as const,
+      error: "extraction_failed" as const,
+      message: result.error,
+      status: result.status,
+    };
+  }
+
+  return {
+    ok: true as const,
+    lineCount: result.content.lines.length,
+    note: result.note,
+    content: result.content,
+  };
+}
+
+export async function loadSongExtractionPreviewAction(songId: string) {
+  const { session } = await requireAdmin();
+  if (!session) return { ok: false as const, error: "unauthorized" as const };
+
+  const db = getDb();
+  const { getSongSourceExtraction } = await import(
+    "@/server/queries/song-source-extraction"
+  );
+  const source = await getSongSourceExtraction(db, songId);
+  if (!source) {
+    return { ok: false as const, error: "no_source_file" as const };
+  }
+
+  const [job] = await db
+    .select({
+      resultPreview: extractionJobs.resultPreview,
+      lastError: extractionJobs.lastError,
+      status: extractionJobs.status,
+    })
+    .from(extractionJobs)
+    .where(eq(extractionJobs.submissionId, source.submissionId))
+    .limit(1);
+
+  if (!job?.resultPreview) {
+    return { ok: false as const, error: "no_preview" as const };
+  }
+
+  return {
+    ok: true as const,
+    content: parseSongContent(job.resultPreview),
+    note: job.lastError,
+    status: job.status,
+  };
 }

@@ -1,0 +1,166 @@
+import { eq } from "drizzle-orm";
+import type { Db } from "@/db";
+import {
+  extractionJobs,
+  submissionFiles,
+  submissions,
+} from "@/db/schema";
+import { extractLegacyContent } from "@/lib/legacy-extraction/ai-extractor";
+import type { SongContent } from "@/lib/song-content";
+import { getBlobStore } from "@/lib/storage";
+
+export const MAX_EXTRACTION_ATTEMPTS = 3;
+
+export type RunExtractionJobResult =
+  | {
+      ok: true;
+      status: "succeeded";
+      content: SongContent;
+      note: string | null;
+    }
+  | { ok: false; status: "failed" | "queued"; error: string };
+
+export async function runExtractionJobById(
+  db: Db,
+  jobId: string,
+): Promise<RunExtractionJobResult> {
+  const [jobRow] = await db
+    .select({
+      id: extractionJobs.id,
+      submissionId: extractionJobs.submissionId,
+      attempts: extractionJobs.attempts,
+      status: extractionJobs.status,
+    })
+    .from(extractionJobs)
+    .where(eq(extractionJobs.id, jobId))
+    .limit(1);
+
+  if (!jobRow) {
+    return { ok: false, status: "failed", error: "Extraction job not found" };
+  }
+
+  if (jobRow.status === "processing") {
+    return { ok: false, status: "queued", error: "Extraction already running" };
+  }
+
+  const nextAttempt = (jobRow.attempts ?? 0) + 1;
+
+  await db
+    .update(extractionJobs)
+    .set({
+      status: "processing",
+      lockedAt: new Date(),
+      attempts: nextAttempt,
+      updatedAt: new Date(),
+    })
+    .where(eq(extractionJobs.id, jobId));
+
+  const blobs = getBlobStore();
+
+  try {
+    const subRows = await db
+      .select({
+        title: submissions.title,
+        artistName: submissions.artistName,
+      })
+      .from(submissions)
+      .where(eq(submissions.id, jobRow.submissionId))
+      .limit(1);
+    const sub = subRows[0];
+    if (!sub) throw new Error("Submission missing");
+
+    const fileRows = await db
+      .select({
+        storageKey: submissionFiles.storageKey,
+        mimeType: submissionFiles.mimeType,
+        originalFilename: submissionFiles.originalFilename,
+      })
+      .from(submissionFiles)
+      .where(eq(submissionFiles.submissionId, jobRow.submissionId))
+      .limit(1);
+    const fileMeta = fileRows[0];
+    if (!fileMeta) throw new Error("Submission file missing");
+
+    const fileBuffer = await blobs.get(fileMeta.storageKey);
+    if (!fileBuffer) {
+      throw new Error("Submission file bytes missing in storage");
+    }
+
+    const extracted = await extractLegacyContent(
+      fileBuffer,
+      fileMeta.mimeType,
+      {
+        title: sub.title,
+        artistName: sub.artistName,
+        originalFilename: fileMeta.originalFilename,
+        mimeType: fileMeta.mimeType,
+      },
+    );
+
+    const preview = extracted.content;
+    const extractionNote =
+      extracted.mode === "openai"
+        ? null
+        : `Used stub fallback: ${extracted.reason}`;
+
+    await db
+      .update(extractionJobs)
+      .set({
+        status: "succeeded",
+        resultPreview: preview,
+        lastError: extractionNote,
+        completedAt: new Date(),
+        lockedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(extractionJobs.id, jobId));
+
+    return {
+      ok: true,
+      status: "succeeded",
+      content: preview,
+      note: extractionNote,
+    };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Extraction failed";
+    const finalStatus =
+      nextAttempt >= MAX_EXTRACTION_ATTEMPTS ? "failed" : "queued";
+    await db
+      .update(extractionJobs)
+      .set({
+        status: finalStatus,
+        lastError: message,
+        lockedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(extractionJobs.id, jobId));
+    return { ok: false, status: finalStatus, error: message };
+  }
+}
+
+export async function runExtractionForSubmission(
+  db: Db,
+  submissionId: string,
+): Promise<RunExtractionJobResult> {
+  const jobId = await ensureExtractionJob(db, submissionId);
+  return runExtractionJobById(db, jobId);
+}
+
+export async function ensureExtractionJob(
+  db: Db,
+  submissionId: string,
+): Promise<string> {
+  const [existing] = await db
+    .select({ id: extractionJobs.id })
+    .from(extractionJobs)
+    .where(eq(extractionJobs.submissionId, submissionId))
+    .limit(1);
+  if (existing) return existing.id;
+
+  const [created] = await db
+    .insert(extractionJobs)
+    .values({ submissionId, status: "queued" })
+    .returning({ id: extractionJobs.id });
+  return created.id;
+}

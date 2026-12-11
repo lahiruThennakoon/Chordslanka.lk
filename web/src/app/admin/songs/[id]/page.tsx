@@ -5,6 +5,7 @@ export const instant = false;
 import { getDb } from "@/db";
 import { parseSongContent } from "@/lib/song-content";
 import { getSongForAdmin } from "@/server/queries/admin-song";
+import { getSongSourceExtraction } from "@/server/queries/song-source-extraction";
 import type { EditableSongStatus } from "@/server/services/update-song";
 import { SongEditorForm } from "./_components/song-editor-form";
 
@@ -25,6 +26,7 @@ export default async function AdminSongEditorPage({ params }: PageProps) {
   }
 
   const status = song.status as EditableSongStatus;
+  const sourceExtraction = await getSongSourceExtraction(getDb(), id);
 
   return (
     <SongEditorForm
@@ -35,6 +37,20 @@ export default async function AdminSongEditorPage({ params }: PageProps) {
       initialContent={parseSongContent(song.contentJson)}
       initialStatus={status}
       initialKey={song.keySignature}
+      sourceExtraction={
+        sourceExtraction
+          ? {
+              submissionId: sourceExtraction.submissionId,
+              originalFilename: sourceExtraction.originalFilename,
+              mimeType: sourceExtraction.mimeType,
+              jobStatus: sourceExtraction.jobStatus,
+              jobError: sourceExtraction.jobError,
+              previewLineCount: sourceExtraction.previewLineCount,
+              supportsVision: sourceExtraction.supportsVision,
+              isPdf: sourceExtraction.isPdf,
+            }
+          : null
+      }
     />
   );
 }

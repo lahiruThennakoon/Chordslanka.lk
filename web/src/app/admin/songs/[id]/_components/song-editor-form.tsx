@@ -9,6 +9,10 @@ import {
   type SongLine,
 } from "@/lib/song-content";
 import { saveSongEditorAction } from "../actions";
+import {
+  SongExtractionPanel,
+  type SongExtractionPanelProps,
+} from "./song-extraction-panel";
 
 const statusOptions: { value: EditableSongStatus; label: string }[] = [
   { value: "published", label: "Published" },
@@ -25,6 +29,7 @@ type SongEditorFormProps = {
   initialContent: SongContent;
   initialStatus: EditableSongStatus;
   initialKey: string | null;
+  sourceExtraction: Omit<SongExtractionPanelProps, "songId" | "onLoadLines"> | null;
 };
 
 export function SongEditorForm({
@@ -35,6 +40,7 @@ export function SongEditorForm({
   initialContent,
   initialStatus,
   initialKey,
+  sourceExtraction,
 }: SongEditorFormProps) {
   const [lines, setLines] = useState<SongLine[]>(
     initialContent.lines.length > 0 ? initialContent.lines : [{ lyric: "", chords: "" }],
@@ -111,6 +117,18 @@ export function SongEditorForm({
           </p>
         ) : null}
       </div>
+
+      {sourceExtraction ? (
+        <SongExtractionPanel
+          songId={songId}
+          {...sourceExtraction}
+          onLoadLines={(next) =>
+            setLines(
+              next.length > 0 ? next : [{ lyric: "", chords: "" }],
+            )
+          }
+        />
+      ) : null}
 
       <div className="flex flex-wrap gap-4">
         <label className="text-sm font-medium">

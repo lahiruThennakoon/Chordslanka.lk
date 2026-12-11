@@ -53,16 +53,14 @@ export async function approveSubmission(
     submission.sourceBadge === "legacy" ? "legacy" : "public";
 
   let initialContent: SongContent = emptySongContent;
-  if (submission.sourceBadge === "legacy") {
-    const jobRows = await db
-      .select({ resultPreview: extractionJobs.resultPreview })
-      .from(extractionJobs)
-      .where(eq(extractionJobs.submissionId, submissionId))
-      .limit(1);
-    const preview = jobRows[0]?.resultPreview;
-    if (preview) {
-      initialContent = parseSongContent(preview);
-    }
+  const jobRows = await db
+    .select({ resultPreview: extractionJobs.resultPreview })
+    .from(extractionJobs)
+    .where(eq(extractionJobs.submissionId, submissionId))
+    .limit(1);
+  const preview = jobRows[0]?.resultPreview;
+  if (preview) {
+    initialContent = parseSongContent(preview);
   }
 
   const [song] = await db

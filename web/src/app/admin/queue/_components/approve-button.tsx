@@ -10,10 +10,18 @@ import {
 export function ApproveButton({
   submissionId,
   title,
+  sourceBadge,
+  extractionStatus,
 }: {
   submissionId: string;
   title: string;
+  sourceBadge: "legacy" | "public";
+  extractionStatus: string | null;
 }) {
+  const legacyBlocked =
+    sourceBadge === "legacy" &&
+    extractionStatus !== null &&
+    extractionStatus !== "succeeded";
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [duplicateTitle, setDuplicateTitle] = useState<string | null>(null);
@@ -46,6 +54,14 @@ export function ApproveButton({
   }
 
   async function onApproveClick() {
+    if (legacyBlocked) {
+      setError(
+        extractionStatus === "failed"
+          ? "Extraction failed. Re-upload or fix the job before approving."
+          : "Wait for AI extraction to succeed (or run npm run legacy:extract locally).",
+      );
+      return;
+    }
     const warn = await getDuplicateWarning(submissionId);
     if (!warn.ok) {
       setError("Could not check duplicates.");
@@ -64,7 +80,12 @@ export function ApproveButton({
       <button
         type="button"
         onClick={() => void onApproveClick()}
-        disabled={loading}
+        disabled={loading || legacyBlocked}
+        title={
+          legacyBlocked
+            ? "Legacy import: approve after extraction shows succeeded"
+            : undefined
+        }
         className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
       >
         Approve

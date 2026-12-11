@@ -1,5 +1,5 @@
 import type { Db } from "@/db";
-import { submissionFiles, submissions } from "@/db/schema";
+import { extractionJobs, submissionFiles, submissions } from "@/db/schema";
 import type { BlobStore } from "@/lib/storage/blob-store";
 import { submissionFileKey } from "@/lib/storage/keys";
 
@@ -46,6 +46,11 @@ export async function createPublicSubmission(
     sizeBytes: input.file.sizeBytes,
     mimeType: input.file.mimeType,
     originalFilename: filename,
+  });
+
+  await db.insert(extractionJobs).values({
+    submissionId: sub.id,
+    status: "queued",
   });
 
   return { submissionId: sub.id };

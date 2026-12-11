@@ -72,7 +72,12 @@ export function QueueRow({ row }: { row: PendingSubmissionRow }) {
       </td>
       <td className="px-3 py-3">
         <div className="flex flex-wrap gap-2">
-          <ApproveButton submissionId={row.id} title={row.title} />
+          <ApproveButton
+            submissionId={row.id}
+            title={row.title}
+            sourceBadge={row.sourceBadge}
+            extractionStatus={row.extractionStatus}
+          />
           <RejectButton submissionId={row.id} title={row.title} />
         </div>
       </td>

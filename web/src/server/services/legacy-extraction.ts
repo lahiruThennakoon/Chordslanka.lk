@@ -2,14 +2,14 @@ import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   extractionJobs,
-  submissionFiles,
   submissions,
 } from "@/db/schema";
-import { extractLegacyContent } from "@/lib/legacy-extraction/ai-extractor";
-import { getBlobStore } from "@/lib/storage";
+import {
+  MAX_EXTRACTION_ATTEMPTS,
+  runExtractionJobById,
+} from "@/server/services/run-extraction-job";
 
 const DEFAULT_DAILY_CAP = 100;
-const MAX_ATTEMPTS = 3;
 const BATCH_SIZE = 5;
 
 function startOfUtcDay(): Date {
@@ -64,107 +64,19 @@ export async function runLegacyExtractionBatch(
       and(
         eq(extractionJobs.status, "queued"),
         eq(submissions.status, "pending"),
-        eq(submissions.sourceBadge, "legacy"),
-        lt(extractionJobs.attempts, MAX_ATTEMPTS),
+        lt(extractionJobs.attempts, MAX_EXTRACTION_ATTEMPTS),
       ),
     )
     .orderBy(extractionJobs.createdAt)
     .limit(take);
 
-  const blobs = getBlobStore();
   let succeeded = 0;
   let failed = 0;
 
   for (const job of queued) {
-    const [jobRow] = await db
-      .select({ attempts: extractionJobs.attempts })
-      .from(extractionJobs)
-      .where(eq(extractionJobs.id, job.id))
-      .limit(1);
-    const nextAttempt = (jobRow?.attempts ?? 0) + 1;
-
-    await db
-      .update(extractionJobs)
-      .set({
-        status: "processing",
-        lockedAt: new Date(),
-        attempts: nextAttempt,
-        updatedAt: new Date(),
-      })
-      .where(eq(extractionJobs.id, job.id));
-
-    try {
-      const subRows = await db
-        .select({
-          title: submissions.title,
-          artistName: submissions.artistName,
-        })
-        .from(submissions)
-        .where(eq(submissions.id, job.submissionId))
-        .limit(1);
-      const sub = subRows[0];
-      if (!sub) throw new Error("Submission missing");
-
-      const fileRows = await db
-        .select({
-          storageKey: submissionFiles.storageKey,
-          mimeType: submissionFiles.mimeType,
-          originalFilename: submissionFiles.originalFilename,
-        })
-        .from(submissionFiles)
-        .where(eq(submissionFiles.submissionId, job.submissionId))
-        .limit(1);
-      const fileMeta = fileRows[0];
-      if (!fileMeta) throw new Error("Submission file missing");
-
-      const fileBuffer = await blobs.get(fileMeta.storageKey);
-      if (!fileBuffer) {
-        throw new Error("Submission file bytes missing in storage");
-      }
-
-      const extracted = await extractLegacyContent(
-        fileBuffer,
-        fileMeta.mimeType,
-        {
-          title: sub.title,
-          artistName: sub.artistName,
-          originalFilename: fileMeta.originalFilename,
-          mimeType: fileMeta.mimeType,
-        },
-      );
-
-      const preview = extracted.content;
-      const extractionNote =
-        extracted.mode === "openai"
-          ? null
-          : `Used stub fallback: ${extracted.reason}`;
-
-      await db
-        .update(extractionJobs)
-        .set({
-          status: "succeeded",
-          resultPreview: preview,
-          lastError: extractionNote,
-          completedAt: new Date(),
-          lockedAt: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(extractionJobs.id, job.id));
-      succeeded++;
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Extraction failed";
-      await db
-        .update(extractionJobs)
-        .set({
-          status: nextAttempt >= MAX_ATTEMPTS ? "failed" : "queued",
-          lastError: message,
-          lockedAt: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(extractionJobs.id, job.id));
-      failed++;
-    }
+    const result = await runExtractionJobById(db, job.id);
+    if (result.ok) succeeded++;
+    else failed++;
   }
 
   return {
