@@ -11,10 +11,10 @@ import {
 } from "@/server/services/run-extraction-job";
 
 const DEFAULT_DAILY_CAP = 100;
-const BATCH_SIZE = 5;
+const BATCH_SIZE = 10;
 
 /** Leave room inside the function timeout to finish the job in flight. */
-const BATCH_TIME_BUDGET_MS = 45 * 1000;
+const BATCH_TIME_BUDGET_MS = 240 * 1000;
 
 function staleLockCutoff(): Date {
   return new Date(Date.now() - STALE_LOCK_MS);

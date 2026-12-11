@@ -11,8 +11,12 @@ import { getBlobStore } from "@/lib/storage";
 
 export const MAX_EXTRACTION_ATTEMPTS = 3;
 
-/** A serverless timeout leaves the row in "processing" forever without this. */
-export const STALE_LOCK_MS = 150 * 1000;
+/**
+ * A serverless timeout leaves the row in "processing" forever without this.
+ * Must stay above the longest route maxDuration, or a second worker will
+ * reclaim a job that is still running.
+ */
+export const STALE_LOCK_MS = 6 * 60 * 1000;
 
 function isStaleLock(lockedAt: Date | null): boolean {
   if (!lockedAt) return true;

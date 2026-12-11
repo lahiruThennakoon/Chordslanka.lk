@@ -7,7 +7,7 @@ import { runExtractionForSubmission } from "@/server/services/run-extraction-job
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export async function POST(_request: Request, context: RouteContext) {
   const { response } = await requireAdminSession();

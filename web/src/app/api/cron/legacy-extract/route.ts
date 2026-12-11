@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { runLegacyExtractionBatch } from "@/server/services/legacy-extraction";
 
 /** Sinhala OCR runs for seconds per page; the default timeout kills it. */
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
