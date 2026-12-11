@@ -9,8 +9,10 @@ import {
   buildStructureTranscriptPrompt,
 } from "./extraction-prompt";
 import { getExtractionStrategy } from "./extraction-strategy";
+import { optimizeImageBufferForVision } from "./optimize-vision-image";
 import {
   parseMonospaceChordSheet,
+  pickBestStructuredContent,
   scoreTranscriptParse,
 } from "./parse-monospace-chord-sheet";
 import {
@@ -30,7 +32,7 @@ const VISION_MIMES = new Set([
   "image/webp",
 ]);
 
-const PARSE_SCORE_FALLBACK_THRESHOLD = 0.55;
+const MIN_ACCEPTABLE_PARSE_SCORE = 0.45;
 
 export function getOpenAiApiKey(): string | undefined {
   return process.env.OPENAI_API_KEY?.trim() || undefined;
@@ -160,10 +162,12 @@ async function extractMonospacePipeline(
   context: LegacyFileContext,
   pageHint?: string,
 ): Promise<SongContent> {
+  const visionImage = await optimizeImageBufferForVision(fileBuffer, mimeType);
+
   const transcript = await callOpenAiVision({
     apiKey,
-    fileBuffer,
-    mimeType,
+    fileBuffer: visionImage.buffer,
+    mimeType: visionImage.mimeType,
     system:
       "You transcribe printed Sinhala chord sheets to plain text exactly as seen. Never invent lyrics.",
     userPrompt: buildMonospaceTranscriptionPrompt({
@@ -179,11 +183,6 @@ async function extractMonospacePipeline(
   }
 
   const parsed = normalizeExtractedContent(parseMonospaceChordSheet(transcript));
-  const score = scoreTranscriptParse(transcript, parsed);
-
-  if (parsed.lines.length > 0 && score >= PARSE_SCORE_FALLBACK_THRESHOLD) {
-    return parsed;
-  }
 
   const structured = await callOpenAiText({
     apiKey,
@@ -194,17 +193,33 @@ async function extractMonospacePipeline(
   });
 
   const fromJson = parseExtractionResponseText(structured);
-  if (!fromJson) {
-    if (parsed.lines.length > 0) return parsed;
+  const structuredContent = fromJson
+    ? normalizeExtractedContent(fromJson)
+    : { version: 1 as const, lines: [] };
+
+  const candidates = [structuredContent, parsed].filter((c) => c.lines.length > 0);
+  if (candidates.length === 0) {
     throw new Error("Could not structure transcript into song lines");
   }
 
-  const normalized = normalizeExtractedContent(fromJson);
-  if (normalized.lines.length === 0) {
-    if (parsed.lines.length > 0) return parsed;
-    throw new Error("Model returned no lyric/chord lines");
+  const best = pickBestStructuredContent(transcript, candidates);
+  const bestScore = scoreTranscriptParse(transcript, best);
+
+  if (bestScore < MIN_ACCEPTABLE_PARSE_SCORE) {
+    try {
+      return await extractStructuredJsonFromVision(
+        apiKey,
+        visionImage.buffer,
+        visionImage.mimeType,
+        context,
+        pageHint,
+      );
+    } catch {
+      return best;
+    }
   }
-  return normalized;
+
+  return best;
 }
 
 async function extractStructuredJsonFromVision(
@@ -214,10 +229,11 @@ async function extractStructuredJsonFromVision(
   context: LegacyFileContext,
   pageHint?: string,
 ): Promise<SongContent> {
+  const visionImage = await optimizeImageBufferForVision(fileBuffer, mimeType);
   const text = await callOpenAiVision({
     apiKey,
-    fileBuffer,
-    mimeType,
+    fileBuffer: visionImage.buffer,
+    mimeType: visionImage.mimeType,
     system:
       "You are a precise OCR transcriber for Sinhala chord sheets. Verbatim copy only; never invent lyrics.",
     userPrompt: buildExtractionPrompt({

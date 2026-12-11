@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseMonospaceChordSheet,
+  pickBestStructuredContent,
   scoreTranscriptParse,
 } from "./parse-monospace-chord-sheet";
 
@@ -38,5 +39,15 @@ describe("parseMonospaceChordSheet", () => {
   it("scores high on a faithful transcript", () => {
     const parsed = parseMonospaceChordSheet(SAMPLE);
     expect(scoreTranscriptParse(SAMPLE, parsed)).toBeGreaterThan(0.85);
+  });
+
+  it("prefers content that preserves more Sinhala from transcript", () => {
+    const parsed = parseMonospaceChordSheet(SAMPLE);
+    const garbled = {
+      version: 1 as const,
+      lines: [{ lyric: "wrong text", chords: "Cm" }],
+    };
+    const best = pickBestStructuredContent(SAMPLE, [garbled, parsed]);
+    expect(best.lines.some((l) => l.lyric.includes("බඹරෙකු"))).toBe(true);
   });
 });

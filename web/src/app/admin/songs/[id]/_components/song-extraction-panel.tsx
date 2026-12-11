@@ -145,8 +145,9 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
         </button>
       </div>
       <p className="mt-3 text-xs text-amber-900/90">
-        Extraction uses plain-text OCR then pairs chord/lyric rows — still
-        compare every line to the source file and fix in the editor before Save.
+        AI output is a draft only — keep the source file open and correct lyrics
+        by hand. For legacy sheets, typing from the PDF is often faster than
+        fixing bad OCR.
       </p>
       {message ? <p className="mt-2 text-xs text-emerald-800">{message}</p> : null}
       {error ? <p className="mt-2 text-xs text-red-700">{error}</p> : null}

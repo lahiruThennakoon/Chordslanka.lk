@@ -2,14 +2,42 @@ import type { SongContent, SongLine } from "@/lib/song-content";
 
 const SINHALA = /[\u0D80-\u0DFF]/;
 
+const NOISE_LINE =
+  /^(here(?:'s| is)|below is|transcription|the chord sheet|output:)/i;
+
 export function stripTranscriptFences(text: string): string {
   let t = text.trim();
   const fenced = t.match(/```(?:text)?\s*([\s\S]*?)```/i);
-  if (fenced?.[1]) return fenced[1].trimEnd();
-  if (t.startsWith("```")) {
+  if (fenced?.[1]) t = fenced[1].trimEnd();
+  else if (t.startsWith("```")) {
     t = t.replace(/^```\w*\n?/, "").replace(/\n?```\s*$/, "");
   }
-  return t.trimEnd();
+
+  const lines = t.split(/\r?\n/).filter((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return true;
+    if (NOISE_LINE.test(trimmed)) return false;
+    return true;
+  });
+  return lines.join("\n").trimEnd();
+}
+
+export function pickBestStructuredContent(
+  transcript: string,
+  candidates: SongContent[],
+): SongContent {
+  let best = candidates[0]!;
+  let bestScore = scoreTranscriptParse(transcript, best);
+  for (let i = 1; i < candidates.length; i++) {
+    const candidate = candidates[i]!;
+    if (candidate.lines.length === 0) continue;
+    const score = scoreTranscriptParse(transcript, candidate);
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return best;
 }
 
 export function isSectionHeaderLine(line: string): boolean {
