@@ -34,6 +34,16 @@ if (cronSecret) {
   lines.push(`CRON_SECRET=${cronSecret}`);
 }
 
+const openAiKey = process.env.OPENAI_API_KEY?.trim();
+if (openAiKey) {
+  lines.push(`OPENAI_API_KEY=${openAiKey}`);
+}
+if (process.env.OPENAI_EXTRACTION_MODEL?.trim()) {
+  lines.push(
+    `OPENAI_EXTRACTION_MODEL=${process.env.OPENAI_EXTRACTION_MODEL.trim()}`,
+  );
+}
+
 if (process.env.TURNSTILE_ENABLED?.trim()) {
   lines.push(`TURNSTILE_ENABLED=${process.env.TURNSTILE_ENABLED.trim()}`);
 }

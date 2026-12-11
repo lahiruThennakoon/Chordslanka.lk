@@ -5,7 +5,7 @@ import {
   submissionFiles,
   submissions,
 } from "@/db/schema";
-import { buildStubExtractionPreview } from "@/lib/legacy-extraction/stub-extractor";
+import { extractLegacyContent } from "@/lib/legacy-extraction/ai-extractor";
 import { getBlobStore } from "@/lib/storage";
 
 const DEFAULT_DAILY_CAP = 100;
@@ -117,21 +117,34 @@ export async function runLegacyExtractionBatch(
       const fileMeta = fileRows[0];
       if (!fileMeta) throw new Error("Submission file missing");
 
-      await blobs.get(fileMeta.storageKey);
+      const fileBuffer = await blobs.get(fileMeta.storageKey);
+      if (!fileBuffer) {
+        throw new Error("Submission file bytes missing in storage");
+      }
 
-      const preview = buildStubExtractionPreview({
-        title: sub.title,
-        artistName: sub.artistName,
-        originalFilename: fileMeta.originalFilename,
-        mimeType: fileMeta.mimeType,
-      });
+      const extracted = await extractLegacyContent(
+        fileBuffer,
+        fileMeta.mimeType,
+        {
+          title: sub.title,
+          artistName: sub.artistName,
+          originalFilename: fileMeta.originalFilename,
+          mimeType: fileMeta.mimeType,
+        },
+      );
+
+      const preview = extracted.content;
+      const extractionNote =
+        extracted.mode === "openai"
+          ? null
+          : `Used stub fallback: ${extracted.reason}`;
 
       await db
         .update(extractionJobs)
         .set({
           status: "succeeded",
           resultPreview: preview,
-          lastError: null,
+          lastError: extractionNote,
           completedAt: new Date(),
           lockedAt: null,
           updatedAt: new Date(),
