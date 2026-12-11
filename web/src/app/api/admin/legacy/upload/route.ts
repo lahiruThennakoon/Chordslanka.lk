@@ -3,9 +3,11 @@ import { getDb } from "@/db";
 import { requireAdminSession } from "@/lib/admin-api";
 import { getBlobStore } from "@/lib/storage";
 import { createLegacySubmission } from "@/server/services/create-legacy-submission";
-import { MAX_UPLOAD_BYTES, uploadFieldsSchema } from "@/server/upload/schema";
-
-const legacyFieldsSchema = uploadFieldsSchema.omit({ contributorName: true });
+import { parseLegacyFilename } from "@/lib/legacy-import";
+import {
+  MAX_UPLOAD_BYTES,
+  legacyUploadFieldsSchema,
+} from "@/server/upload/schema";
 
 export async function POST(request: Request) {
   const { response } = await requireAdminSession();
@@ -18,9 +20,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_form" }, { status: 400 });
   }
 
-  const fields = legacyFieldsSchema.safeParse({
-    title: formData.get("title"),
-    artist: formData.get("artist"),
+  const fields = legacyUploadFieldsSchema.safeParse({
+    title: formData.get("title") ?? "",
+    artist: formData.get("artist") ?? "",
+    contributorName: formData.get("contributorName"),
   });
   if (!fields.success) {
     return NextResponse.json(
@@ -38,10 +41,12 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await fileEntry.arrayBuffer());
+  const fromName = parseLegacyFilename(fileEntry.name);
 
   const result = await createLegacySubmission(getDb(), getBlobStore(), {
-    title: fields.data.title,
-    artist: fields.data.artist,
+    title: fields.data.title || fromName.title || "Untitled",
+    artist: fields.data.artist || fromName.artist,
+    contributorName: fields.data.contributorName,
     file: {
       buffer,
       mimeType: fileEntry.type || "application/octet-stream",

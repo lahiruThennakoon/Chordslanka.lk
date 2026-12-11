@@ -3,11 +3,12 @@ import { extractionJobs, submissionFiles, submissions } from "@/db/schema";
 import type { BlobStore } from "@/lib/storage/blob-store";
 import { submissionFileKey } from "@/lib/storage/keys";
 
-export const LEGACY_CONTRIBUTOR_NAME = "Chordslanka Legacy";
+import { LEGACY_CONTRIBUTOR_NAME } from "@/lib/legacy-import";
 
 export type CreateLegacySubmissionInput = {
   title: string;
   artist: string;
+  contributorName?: string;
   file: {
     buffer: Buffer;
     mimeType: string;
@@ -26,7 +27,7 @@ export async function createLegacySubmission(
     .values({
       title: input.title,
       artistName: input.artist,
-      contributorName: LEGACY_CONTRIBUTOR_NAME,
+      contributorName: input.contributorName?.trim() || LEGACY_CONTRIBUTOR_NAME,
       status: "pending",
       sourceBadge: "legacy",
     })
