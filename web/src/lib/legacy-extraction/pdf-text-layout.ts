@@ -60,6 +60,64 @@ function renderRow(row: TextItem[], originX: number, fallbackWidth: number): str
   return out.trimEnd();
 }
 
+type CharPositions = { text: string; xs: number[] };
+
+/**
+ * The text of a row with the x position of every character.
+ *
+ * A run only reports its total width, so characters within it are spaced
+ * evenly. That is close enough to find which syllable a chord sits over.
+ */
+function rowCharPositions(row: TextItem[]): CharPositions {
+  let text = "";
+  const xs: number[] = [];
+  let previousEnd: number | null = null;
+
+  for (const item of row) {
+    if (item.str.length === 0) continue;
+    const advance = item.width / item.str.length;
+    if (previousEnd !== null && item.x - previousEnd > advance * 0.4) {
+      text += " ";
+      xs.push(previousEnd);
+    }
+    for (let i = 0; i < item.str.length; i++) {
+      text += item.str[i];
+      xs.push(item.x + i * advance);
+    }
+    previousEnd = item.x + item.width;
+  }
+
+  return { text, xs };
+}
+
+/**
+ * Place each chord at the index of the lyric character under it.
+ *
+ * Columns measured against the chord font do not survive: Sinhala glyphs are
+ * wider, so the same x lands at a lower character index in the lyric. Only an
+ * index into the lyric itself keeps a chord over the right syllable.
+ */
+function renderChordRowOverLyric(
+  chordRow: TextItem[],
+  lyric: CharPositions,
+): string {
+  let out = "";
+
+  for (const item of chordRow) {
+    const chord = item.str.trim();
+    if (!chord) continue;
+
+    let index = 0;
+    while (index < lyric.xs.length && lyric.xs[index]! < item.x) index++;
+
+    if (index > out.length) out += " ".repeat(index - out.length);
+    else if (out.length > 0 && !out.endsWith(" ")) out += " ";
+    out += chord;
+  }
+
+  return out.trimEnd();
+}
+
 function countLeadingSpaces(line: string): number {
   return line.length - line.trimStart().length;
 }
@@ -118,9 +176,27 @@ export async function extractPdfTextWithLayout(
       ),
     );
     const fallbackWidth = medianCharWidth(pageItems as TextItem[]);
-    const lines = rows.map((row) => renderRow(row, originX, fallbackWidth));
+    const positions = rows.map(rowCharPositions);
+
+    const lines = rows.map((row, i) => {
+      const self = positions[i]!;
+      // A lyric row anchors the chords above it, so it starts at column 0.
+      if (SINHALA.test(self.text)) return self.text.trimEnd();
+
+      const below = positions[i + 1];
+      if (below && SINHALA.test(below.text) && self.text.trim()) {
+        return renderChordRowOverLyric(row, below);
+      }
+      return renderRow(row, originX, fallbackWidth);
+    });
+
     return dedentChordLyricPairs(lines).join("\n").trimEnd();
   });
 }
 
-export const __testing = { renderRow, dedentChordLyricPairs };
+export const __testing = {
+  renderRow,
+  dedentChordLyricPairs,
+  rowCharPositions,
+  renderChordRowOverLyric,
+};

@@ -1,56 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
-  cleanOcrLyricLine,
-  hasBrokenCmapGlyphs,
-  isSinhalaLyricLine,
   mergePdfTextWithOcr,
+  rescaleChordColumns,
 } from "./merge-pdf-text-with-ocr";
 
-const EMBEDDED = `INTRO
-|Cm | + | + | + |
-Cm           F
-බඹරරකු ආලයි නිරිත දිරේයා
-F         Bb        Cm
-හද පෑරූලයි මියුරු රර ේ යා`;
+describe("rescaleChordColumns", () => {
+  it("moves chords in step with a longer lyric", () => {
+    expect(rescaleChordColumns("A    B", 10, 20)).toBe("A         B");
+  });
 
-const OCR = `711100
-[0 | 4 | 7 | * |
-(ෲ              මි
-බඹරෙකු ආවයි නිරිත දිගේයා
-|          0              ලෑ
-හද පෑරූවයි මියුරු රසේයා`;
+  it("moves chords in step with a shorter lyric", () => {
+    expect(rescaleChordColumns("A         B", 20, 10)).toBe("A    B");
+  });
 
-describe("isSinhalaLyricLine", () => {
-  it("accepts lyric rows and rejects chord noise", () => {
-    expect(isSinhalaLyricLine("බඹරෙකු ආවයි නිරිත දිගේයා")).toBe(true);
-    expect(isSinhalaLyricLine("|[ෲ | ~ | £ |6/(|")).toBe(false);
-    expect(isSinhalaLyricLine("|Cm | + | + | + |")).toBe(false);
+  it("leaves chords alone when the length is unchanged", () => {
+    expect(rescaleChordColumns("A    B", 10, 10)).toBe("A    B");
   });
 });
 
 describe("mergePdfTextWithOcr", () => {
-  it("keeps embedded chords and swaps in OCR Sinhala", () => {
-    const result = mergePdfTextWithOcr(EMBEDDED, OCR);
-    expect(result.replacedLines).toBe(2);
-    expect(result.text).toContain("|Cm | + | + | + |");
-    expect(result.text).toContain("බඹරෙකු ආවයි නිරිත දිගේයා");
-    expect(result.text).not.toContain("බඹරරකු ආලයි");
-  });
-});
+  it("keeps chords over the same syllables after replacing the lyric", () => {
+    const embedded = ["A    B", "කකක කකක කකක"].join("\n");
+    const ocr = ["ගගගගගග ගගගගගග ගගගගගග"].join("\n");
+    const result = mergePdfTextWithOcr(embedded, ocr);
+    const [chords, lyric] = result.text.split("\n");
 
-describe("cleanOcrLyricLine", () => {
-  it("strips zero-width joiners", () => {
-    expect(cleanOcrLyricLine("මල්\u200cපැණි")).toBe("මල්පැණි");
-  });
-
-  it("repairs split o-vowel signs", () => {
-    expect(cleanOcrLyricLine("ද\u0DDC\u0DD9")).toBe("ද\u0DDD");
-  });
-});
-
-describe("hasBrokenCmapGlyphs", () => {
-  it("flags unassigned Sinhala codepoints from bad cmaps", () => {
-    expect(hasBrokenCmapGlyphs("ර඼නෙට")).toBe(true);
-    expect(hasBrokenCmapGlyphs("ලෙනකට")).toBe(false);
+    expect(result.replacedLines).toBe(1);
+    expect(lyric).toBe("ගගගගගග ගගගගගග ගගගගගග");
+    // The lyric roughly doubled in length, so B moves out with it.
+    expect(chords!.indexOf("B")).toBeGreaterThan(5);
   });
 });

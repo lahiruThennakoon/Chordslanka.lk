@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ChordSheet } from "@/components/chord-sheet";
 import type { EditableSongStatus } from "@/server/services/update-song";
 import {
   DIVIDER_LINE,
@@ -108,6 +109,7 @@ export function SongEditorForm({
   const [error, setError] = useState<string | null>(null);
   const [lastSavedStatus, setLastSavedStatus] =
     useState<EditableSongStatus>(initialStatus);
+  const [showPreview, setShowPreview] = useState(true);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
 
@@ -247,6 +249,29 @@ export function SongEditorForm({
             className="mt-1 block w-28 rounded-md border border-zinc-300 px-3 py-2 text-sm"
           />
         </label>
+      </div>
+
+      <div className="rounded-md border border-zinc-200 bg-white p-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-medium">Preview</h2>
+          <button
+            type="button"
+            onClick={() => setShowPreview((v) => !v)}
+            className="text-xs text-zinc-600 hover:underline"
+          >
+            {showPreview ? "Hide" : "Show"}
+          </button>
+        </div>
+        {showPreview ? (
+          <>
+            <p className="mt-1 text-xs text-zinc-500">
+              Exactly how the song page will render. The boxes below keep chords
+              on a monospace grid for editing; Sinhala is not monospaced, so
+              only this preview shows the true positions.
+            </p>
+            <ChordSheet lines={lines} className="mt-4" />
+          </>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-4">

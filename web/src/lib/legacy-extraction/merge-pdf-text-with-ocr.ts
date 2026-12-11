@@ -36,6 +36,32 @@ export function hasBrokenCmapGlyphs(text: string): boolean {
   return UNASSIGNED_SINHALA.test(text);
 }
 
+/**
+ * Chord columns index the lyric under them, so a replacement lyric of a
+ * different length moves every chord. Scale the columns to match.
+ */
+export function rescaleChordColumns(
+  chords: string,
+  fromLength: number,
+  toLength: number,
+): string {
+  if (fromLength <= 0 || toLength <= 0 || fromLength === toLength) return chords;
+
+  const ratio = toLength / fromLength;
+  let out = "";
+  const token = /\S+/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = token.exec(chords)) !== null) {
+    const column = Math.round(match.index * ratio);
+    if (column > out.length) out += " ".repeat(column - out.length);
+    else if (out.length > 0) out += " ";
+    out += match[0];
+  }
+
+  return out;
+}
+
 export type MergeResult = {
   text: string;
   replacedLines: number;
@@ -61,15 +87,26 @@ export function mergePdfTextWithOcr(
   let replaced = 0;
   let lyricLines = 0;
 
-  const merged = embeddedLines.map((line) => {
-    if (!isSinhalaLyricLine(line)) return line;
+  const merged = embeddedLines.map((line) => line);
+
+  for (let i = 0; i < merged.length; i++) {
+    const line = merged[i]!;
+    if (!isSinhalaLyricLine(line)) continue;
     lyricLines++;
     const replacement = ocrLyrics[cursor++];
-    if (!replacement) return line;
+    if (!replacement) continue;
     replaced++;
+
     const indent = line.match(/^\s*/)?.[0] ?? "";
-    return `${indent}${replacement.trim()}`;
-  });
+    const before = line.trim();
+    const after = replacement.trim();
+    merged[i] = `${indent}${after}`;
+
+    const chordLine = merged[i - 1];
+    if (i > 0 && chordLine && chordLine.trim() && !isSinhalaLyricLine(chordLine)) {
+      merged[i - 1] = rescaleChordColumns(chordLine, before.length, after.length);
+    }
+  }
 
   return {
     text: merged.join("\n"),
