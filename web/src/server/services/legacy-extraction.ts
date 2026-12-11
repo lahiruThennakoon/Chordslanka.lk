@@ -100,9 +100,17 @@ export async function runLegacyExtractionBatch(
   for (const job of queued) {
     if (Date.now() > deadline) break;
     processed++;
-    const result = await runExtractionJobById(db, job.id);
-    if (result.ok) succeeded++;
-    else failed++;
+    try {
+      const result = await runExtractionJobById(db, job.id);
+      if (result.ok) succeeded++;
+      else failed++;
+    } catch (error) {
+      // A dropped database connection can throw from the handler that records
+      // the failure. Losing one job is better than aborting the batch and
+      // stranding the rest in "processing".
+      failed++;
+      console.error(`[legacy-extract] job ${job.id} threw`, error);
+    }
   }
 
   return {
