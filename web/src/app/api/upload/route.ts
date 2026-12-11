@@ -5,7 +5,11 @@ import { checkUploadRateLimit } from "@/lib/rate-limit/upload";
 import { getBlobStore } from "@/lib/storage";
 import { verifyTurnstileToken } from "@/lib/turnstile/verify";
 import { createPublicSubmission } from "@/server/services/create-public-submission";
+import { scheduleExtraction } from "@/server/services/schedule-extraction";
 import { MAX_UPLOAD_BYTES, uploadFieldsSchema } from "@/server/upload/schema";
+
+/** The response returns at once, but OCR runs on after() within this budget. */
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -79,6 +83,8 @@ export async function POST(request: Request) {
         sizeBytes: buffer.length,
       },
     });
+
+    scheduleExtraction(result.submissionId);
 
     return NextResponse.json(
       { ok: true, submissionId: result.submissionId },

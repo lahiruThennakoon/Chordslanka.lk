@@ -3,11 +3,15 @@ import { getDb } from "@/db";
 import { requireAdminSession } from "@/lib/admin-api";
 import { getBlobStore } from "@/lib/storage";
 import { createLegacySubmission } from "@/server/services/create-legacy-submission";
+import { scheduleExtraction } from "@/server/services/schedule-extraction";
 import { parseLegacyFilename } from "@/lib/legacy-import";
 import {
   MAX_UPLOAD_BYTES,
   legacyUploadFieldsSchema,
 } from "@/server/upload/schema";
+
+/** The response returns at once, but OCR runs on after() within this budget. */
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const { response } = await requireAdminSession();
@@ -54,6 +58,8 @@ export async function POST(request: Request) {
       sizeBytes: fileEntry.size,
     },
   });
+
+  scheduleExtraction(result.submissionId);
 
   return NextResponse.json({ ok: true, submissionId: result.submissionId });
 }
