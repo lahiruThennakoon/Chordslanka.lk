@@ -15,11 +15,11 @@ export async function GET(_request: Request, context: RouteContext) {
   const db = getDb();
 
   const sub = await db
-    .select({ status: submissions.status })
+    .select({ id: submissions.id })
     .from(submissions)
     .where(eq(submissions.id, id))
     .limit(1);
-  if (!sub[0] || sub[0].status !== "pending") {
+  if (!sub[0]) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
@@ -43,7 +43,9 @@ export async function GET(_request: Request, context: RouteContext) {
   const safeName = file.originalFilename.replace(/[^\w.\- ()]/g, "_");
   const inline =
     !forceDownload &&
-    (file.mimeType.startsWith("text/") || file.mimeType === "application/pdf");
+    (file.mimeType.startsWith("text/") ||
+      file.mimeType.startsWith("image/") ||
+      file.mimeType === "application/pdf");
   const disposition = inline
     ? `inline; filename="${safeName}"`
     : `attachment; filename="${safeName}"`;

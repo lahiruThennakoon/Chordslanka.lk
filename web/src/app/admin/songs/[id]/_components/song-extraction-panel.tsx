@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SongContent, SongLine } from "@/lib/song-content";
 import {
   applyOcrTranscriptParseAction,
@@ -30,8 +30,17 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
   const [transcript, setTranscript] = useState(props.ocrTranscript ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(props.isPdf);
+
+  useEffect(() => {
+    if (props.ocrTranscript != null && props.ocrTranscript !== "") {
+      setTranscript(props.ocrTranscript);
+    }
+  }, [props.ocrTranscript]);
 
   const fileHref = `/api/admin/submissions/${props.submissionId}/file`;
+  const canEmbedPreview =
+    props.isPdf || (props.mimeType?.startsWith("image/") ?? false);
 
   async function onRunExtraction() {
     setLoading("run");
@@ -48,14 +57,12 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
       router.refresh();
       return;
     }
-    const note = result.note ? ` (${result.note})` : "";
     if (result.transcript) {
       setTranscript(result.transcript);
     }
     setMessage(
-      `Extraction finished: ${result.lineCount} line(s).${note} Fix OCR text below if needed, then Apply parse.`,
+      `OCR draft ready (${result.lineCount} line preview). Fix every Sinhala word in the box below, then Apply parse — editor is not overwritten until you do.`,
     );
-    props.onLoadLines(result.content.lines);
     router.refresh();
   }
 
@@ -120,6 +127,24 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
         </Link>
         .
       </p>
+      {canEmbedPreview && showPreview ? (
+        <div className="mt-3 overflow-hidden rounded-md border border-amber-300 bg-white">
+          <iframe
+            title="Source chord sheet"
+            src={fileHref}
+            className="h-[min(70vh,520px)] w-full"
+          />
+        </div>
+      ) : null}
+      {canEmbedPreview ? (
+        <button
+          type="button"
+          className="mt-2 text-xs text-amber-900 underline"
+          onClick={() => setShowPreview((v) => !v)}
+        >
+          {showPreview ? "Hide sheet preview" : "Show sheet preview beside OCR"}
+        </button>
+      ) : null}
       <ul className="mt-3 space-y-1 text-amber-950/90">
         <li>
           File:{" "}
@@ -193,8 +218,10 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
         </button>
       </div>
       <p className="mt-3 text-xs text-amber-900/90">
-        OpenAI often misreads Sinhala. Compare every lyric to the PDF — fix this
-        OCR box, Apply parse, then Save song.
+        The parser only splits lines — it cannot fix lyrics. Example: change{" "}
+        <span className="font-mono">ආවාදෝ සිහින දිගෝය</span> to{" "}
+        <span className="font-mono">ආවයි නිරිත දිගේයා</span> in the OCR box to match
+        the PDF, then Apply parse.
       </p>
       {message ? <p className="mt-2 text-xs text-emerald-800">{message}</p> : null}
       {error ? <p className="mt-2 text-xs text-red-700">{error}</p> : null}
