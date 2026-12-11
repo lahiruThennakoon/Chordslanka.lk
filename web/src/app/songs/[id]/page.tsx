@@ -39,16 +39,17 @@ export default async function PublicSongPage({ params }: PageProps) {
             Contributed by {song.contributorName}
           </p>
         ) : null}
-        <article className="mt-8 space-y-4 font-mono text-sm leading-relaxed">
+        {/* Chord offsets are column counts, so both rows need one monospace grid. */}
+        <article className="mt-8 space-y-4 overflow-x-auto font-mono text-sm leading-relaxed">
           {content.lines.length === 0 ? (
             <p className="text-zinc-500 font-sans">Chord sheet coming soon.</p>
           ) : (
             content.lines.map((line, i) => (
-              <div key={i}>
+              <div key={i} className="w-max min-w-full">
                 {line.chords?.trim() ? (
-                  <p className="text-emerald-800 whitespace-pre-wrap">{line.chords}</p>
+                  <p className="whitespace-pre text-emerald-800">{line.chords}</p>
                 ) : null}
-                <p className="whitespace-pre-wrap font-sans text-base">{line.lyric}</p>
+                <p className="whitespace-pre">{line.lyric}</p>
               </div>
             ))
           )}

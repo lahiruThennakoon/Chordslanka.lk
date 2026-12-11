@@ -179,7 +179,7 @@ export function SongEditorForm({
               value={line.lyric}
               onChange={(e) => updateLine(index, { lyric: e.target.value })}
               placeholder="Lyric line"
-              className="w-full text-sm"
+              className="w-full font-mono text-sm"
             />
             <button
               type="button"
