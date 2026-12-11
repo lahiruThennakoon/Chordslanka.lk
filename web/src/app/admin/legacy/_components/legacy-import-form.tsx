@@ -43,8 +43,11 @@ export function LegacyImportForm() {
 
   function addFiles(files: FileList | null) {
     if (!files?.length) return;
+    // Read the live FileList now: the input is cleared before React runs the
+    // updater, and clearing it empties the list.
+    const added = Array.from(files).map(toRow);
     setError(null);
-    setRows((prev) => [...prev, ...Array.from(files).map(toRow)]);
+    setRows((prev) => [...prev, ...added]);
   }
 
   function updateRow(index: number, patch: Partial<Row>) {
@@ -82,7 +85,11 @@ export function LegacyImportForm() {
       return;
     }
     if (pending === 0) {
-      setError("Choose at least one file (JPG or PDF, max 1 MB each).");
+      setError(
+        rows.length === 0
+          ? "Choose at least one file (JPG or PDF, max 1 MB each)."
+          : "Nothing left to import — remove the flagged rows or add more files.",
+      );
       return;
     }
 
@@ -173,23 +180,28 @@ export function LegacyImportForm() {
                     />
                   </td>
                   <td className="py-2 text-xs">
-                    {row.status === "done" ? (
-                      <span className="text-emerald-700">Queued</span>
-                    ) : row.status === "uploading" ? (
-                      <span className="text-zinc-500">Uploading…</span>
-                    ) : row.status === "error" ? (
-                      <span className="text-red-600">{row.error}</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRows((prev) => prev.filter((_, i) => i !== index))
-                        }
-                        className="text-zinc-500 hover:underline"
-                      >
-                        Remove
-                      </button>
-                    )}
+                    <div className="flex items-center gap-3">
+                      {row.status === "done" ? (
+                        <span className="text-emerald-700">Queued</span>
+                      ) : row.status === "uploading" ? (
+                        <span className="text-zinc-500">Uploading…</span>
+                      ) : row.status === "error" ? (
+                        <span className="text-red-600">{row.error}</span>
+                      ) : (
+                        <span className="text-zinc-500">Ready</span>
+                      )}
+                      {row.status === "uploading" ? null : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRows((prev) => prev.filter((_, i) => i !== index))
+                          }
+                          className="text-zinc-500 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -203,7 +215,7 @@ export function LegacyImportForm() {
       <div className="flex items-center gap-4">
         <button
           type="submit"
-          disabled={uploading || pending === 0}
+          disabled={uploading}
           className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60"
         >
           {uploading
