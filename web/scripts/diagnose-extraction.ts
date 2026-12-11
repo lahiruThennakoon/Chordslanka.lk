@@ -96,9 +96,11 @@ async function main() {
   const { recognizeImageWithTesseract } = await import(
     "../src/lib/legacy-extraction/tesseract-ocr"
   );
+  const ocrStart = Date.now();
   const tess = await recognizeImageWithTesseract(pages[0]!).catch(
     (e) => `ERROR: ${String(e)}`,
   );
+  console.info(`\ntesseract took ${Date.now() - ocrStart}ms`);
   console.info("\n=== TESSERACT (sin) ===\n");
   console.info(tess);
   writeFileSync(path.join(outDir, "tesseract.txt"), String(tess), "utf8");

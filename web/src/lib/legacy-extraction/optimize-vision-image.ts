@@ -31,7 +31,12 @@ function enhanceForOcr(pipeline: sharp.Sharp): sharp.Sharp {
   return pipeline.grayscale().normalize().sharpen({ sigma: 1.2 });
 }
 
-const TESSERACT_TARGET_WIDTH_PX = 4000;
+/** Width fed to Tesseract: higher is more accurate but slower on serverless. */
+function getTesseractTargetWidth(): number {
+  const raw = process.env.TESSERACT_TARGET_WIDTH?.trim();
+  const n = raw ? Number.parseInt(raw, 10) : 4000;
+  return Number.isFinite(n) && n >= 800 ? Math.min(n, 6000) : 4000;
+}
 
 function enhanceForTesseract(pipeline: sharp.Sharp): sharp.Sharp {
   return pipeline
@@ -48,19 +53,14 @@ export async function optimizeImageBufferForTesseract(
   const image = sharp(buffer);
   const meta = await image.metadata();
   const width = meta.width ?? 0;
+  // Upscaling a vector-rendered page measurably helps Tesseract separate
+  // similar Sinhala glyphs such as ව and ච.
+  const targetWidth = getTesseractTargetWidth();
   let pipeline = enhanceForTesseract(image);
-  if (width > 0 && width < TESSERACT_TARGET_WIDTH_PX) {
-    const scale = Math.min(2, TESSERACT_TARGET_WIDTH_PX / width);
-    if (scale > 1.05) {
-      pipeline = pipeline.resize({
-        width: Math.round(width * scale),
-        kernel: sharp.kernel.lanczos3,
-      });
-    }
-  } else if (width > TESSERACT_TARGET_WIDTH_PX) {
+  if (width > 0 && width !== targetWidth) {
     pipeline = pipeline.resize({
-      width: TESSERACT_TARGET_WIDTH_PX,
-      withoutEnlargement: true,
+      width: targetWidth,
+      kernel: sharp.kernel.lanczos3,
     });
   }
   return pipeline.png().toBuffer();

@@ -1,19 +1,27 @@
+import os from "node:os";
 import path from "node:path";
 import { optimizeImageBufferForTesseract } from "./optimize-vision-image";
 
-import { scoreTranscriptQuality } from "./sanitize-ocr-text";
+/** Serverless filesystems are read-only apart from the temp dir. */
+function getTesseractCachePath(): string {
+  return path.join(os.tmpdir(), "tesseract-cache");
+}
 
-async function recognizeOnce(
-  buffer: Buffer,
-  lang: string,
-): Promise<string> {
+export function getTesseractLangs(): string {
+  return process.env.TESSERACT_LANGS?.trim() || "sin";
+}
+
+/**
+ * Sinhala OCR. Runs a single recognition pass: the chord rows come from the PDF
+ * text layer, so adding English here only doubles the cold-start cost.
+ */
+export async function recognizeImageWithTesseract(buffer: Buffer): Promise<string> {
   const prepared = await optimizeImageBufferForTesseract(buffer);
   const { createWorker } = await import("tesseract.js");
 
-  const cachePath = path.join(process.cwd(), ".cache", "tesseract");
-  const worker = await createWorker(lang, 1, {
+  const worker = await createWorker(getTesseractLangs(), 1, {
     logger: () => {},
-    cachePath,
+    cachePath: getTesseractCachePath(),
   });
 
   try {
@@ -23,31 +31,12 @@ async function recognizeOnce(
     const {
       data: { text },
     } = await worker.recognize(prepared);
-    return text.trim();
+    const trimmed = text.trim();
+    if (!trimmed) {
+      throw new Error("Tesseract returned empty text");
+    }
+    return trimmed;
   } finally {
     await worker.terminate();
   }
-}
-
-/** Sinhala + English OCR; tries `sin` then `sin+eng` and keeps the better transcript. */
-export async function recognizeImageWithTesseract(buffer: Buffer): Promise<string> {
-  const sinOnly = await recognizeOnce(buffer, "sin").catch(() => "");
-  const sinEng = await recognizeOnce(buffer, "sin+eng").catch(() => "");
-
-  const candidates = [sinOnly, sinEng].filter(Boolean);
-  if (candidates.length === 0) {
-    throw new Error("Tesseract could not read the image");
-  }
-
-  let best = candidates[0]!;
-  let bestScore = scoreTranscriptQuality(best);
-  for (let i = 1; i < candidates.length; i++) {
-    const next = candidates[i]!;
-    const score = scoreTranscriptQuality(next);
-    if (score > bestScore) {
-      best = next;
-      bestScore = score;
-    }
-  }
-  return best;
 }
