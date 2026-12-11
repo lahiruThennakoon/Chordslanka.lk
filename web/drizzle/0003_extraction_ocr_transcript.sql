@@ -1,0 +1,1 @@
+ALTER TABLE "extraction_jobs" ADD COLUMN IF NOT EXISTS "ocr_transcript" text;

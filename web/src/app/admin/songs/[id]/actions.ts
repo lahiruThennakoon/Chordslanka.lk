@@ -14,6 +14,8 @@ import {
   type SongContent,
   songContentSchema,
 } from "@/lib/song-content";
+import { parseMonospaceChordSheet } from "@/lib/legacy-extraction/parse-monospace-chord-sheet";
+import { normalizeExtractedContent } from "@/lib/legacy-extraction/parse-extraction-response";
 import { runExtractionForSubmission } from "@/server/services/run-extraction-job";
 
 async function requireAdmin() {
@@ -74,7 +76,49 @@ export async function runSongAiExtractionAction(songId: string) {
     lineCount: result.content.lines.length,
     note: result.note,
     content: result.content,
+    transcript: result.transcript,
   };
+}
+
+export async function applyOcrTranscriptParseAction(
+  songId: string,
+  transcript: string,
+) {
+  const { session } = await requireAdmin();
+  if (!session) return { ok: false as const, error: "unauthorized" as const };
+
+  const trimmed = transcript.trim();
+  if (!trimmed) {
+    return { ok: false as const, error: "empty_transcript" as const };
+  }
+
+  const db = getDb();
+  const { getSongSourceExtraction } = await import(
+    "@/server/queries/song-source-extraction"
+  );
+  const source = await getSongSourceExtraction(db, songId);
+  if (!source) {
+    return { ok: false as const, error: "no_source_file" as const };
+  }
+
+  const content = normalizeExtractedContent(parseMonospaceChordSheet(trimmed));
+
+  await db
+    .update(extractionJobs)
+    .set({
+      ocrTranscript: trimmed,
+      resultPreview: content,
+      updatedAt: new Date(),
+    })
+    .where(eq(extractionJobs.submissionId, source.submissionId));
+
+  revalidatePath(`/admin/songs/${songId}`);
+
+  if (content.lines.length === 0) {
+    return { ok: false as const, error: "no_lines_parsed" as const };
+  }
+
+  return { ok: true as const, content };
 }
 
 export async function loadSongExtractionPreviewAction(songId: string) {

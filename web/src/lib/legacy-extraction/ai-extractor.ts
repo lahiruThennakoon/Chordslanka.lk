@@ -15,6 +15,7 @@ import {
   pickBestStructuredContent,
   scoreTranscriptParse,
 } from "./parse-monospace-chord-sheet";
+import { snapLyricsToTranscript } from "./snap-lyrics-to-transcript";
 import {
   normalizeExtractedContent,
   parseExtractionResponseText,
@@ -49,8 +50,10 @@ export function isLegacyVisionMime(mimeType: string | null): boolean {
 }
 
 export type ExtractLegacyResult =
-  | { mode: "openai"; content: SongContent }
-  | { mode: "stub"; content: SongContent; reason: string };
+  | { mode: "openai"; content: SongContent; transcript: string | null }
+  | { mode: "stub"; content: SongContent; reason: string; transcript: null };
+
+type ExtractionOutput = { content: SongContent; transcript: string | null };
 
 export async function extractLegacyContent(
   fileBuffer: Buffer,
@@ -63,6 +66,7 @@ export async function extractLegacyContent(
       mode: "stub",
       reason: "OPENAI_API_KEY not set",
       content: buildStubExtractionPreview(context),
+      transcript: null,
     };
   }
 
@@ -75,14 +79,15 @@ export async function extractLegacyContent(
       mode: "stub",
       reason: `MIME ${mimeType ?? "unknown"} not supported for extraction`,
       content: buildStubExtractionPreview(context),
+      transcript: null,
     };
   }
 
   try {
-    const content = isPdf
+    const output = isPdf
       ? await extractPdfWithOpenAi(apiKey, fileBuffer, context)
       : await extractWithOpenAi(apiKey, fileBuffer, normalizedMime, context);
-    return { mode: "openai", content };
+    return { mode: "openai", content: output.content, transcript: output.transcript };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "OpenAI extraction failed";
@@ -99,9 +104,10 @@ async function extractPdfWithOpenAi(
   apiKey: string,
   pdfBuffer: Buffer,
   context: LegacyFileContext,
-): Promise<SongContent> {
+): Promise<ExtractionOutput> {
   const pages = await rasterizePdfToPngPages(pdfBuffer);
   const parts: SongContent[] = [];
+  const transcripts: string[] = [];
   for (let index = 0; index < pages.length; index++) {
     const pageContext: LegacyFileContext = {
       ...context,
@@ -113,21 +119,24 @@ async function extractPdfWithOpenAi(
       pages.length > 1
         ? `This image is page ${index + 1} of ${pages.length} of the chord sheet.`
         : undefined;
-    parts.push(
-      await extractWithOpenAi(
-        apiKey,
-        pages[index]!,
-        "image/png",
-        pageContext,
-        pageHint,
-      ),
+    const pageOutput = await extractWithOpenAi(
+      apiKey,
+      pages[index]!,
+      "image/png",
+      pageContext,
+      pageHint,
     );
+    parts.push(pageOutput.content);
+    if (pageOutput.transcript) transcripts.push(pageOutput.transcript);
   }
   const merged = mergeExtractedContents(parts);
   if (merged.lines.length === 0) {
     throw new Error("Model returned no lyric/chord lines from PDF");
   }
-  return merged;
+  return {
+    content: merged,
+    transcript: transcripts.length > 0 ? transcripts.join("\n\n--- page ---\n\n") : null,
+  };
 }
 
 async function extractWithOpenAi(
@@ -136,7 +145,7 @@ async function extractWithOpenAi(
   mimeType: string,
   context: LegacyFileContext,
   pageHint?: string,
-): Promise<SongContent> {
+): Promise<ExtractionOutput> {
   if (getExtractionStrategy() === "json") {
     return extractStructuredJsonFromVision(
       apiKey,
@@ -161,7 +170,7 @@ async function extractMonospacePipeline(
   mimeType: string,
   context: LegacyFileContext,
   pageHint?: string,
-): Promise<SongContent> {
+): Promise<ExtractionOutput> {
   const visionImage = await optimizeImageBufferForVision(fileBuffer, mimeType);
 
   const transcript = await callOpenAiVision({
@@ -205,21 +214,27 @@ async function extractMonospacePipeline(
   const best = pickBestStructuredContent(transcript, candidates);
   const bestScore = scoreTranscriptParse(transcript, best);
 
+  let content = best;
   if (bestScore < MIN_ACCEPTABLE_PARSE_SCORE) {
     try {
-      return await extractStructuredJsonFromVision(
-        apiKey,
-        visionImage.buffer,
-        visionImage.mimeType,
-        context,
-        pageHint,
-      );
+      content = (
+        await extractStructuredJsonFromVision(
+          apiKey,
+          visionImage.buffer,
+          visionImage.mimeType,
+          context,
+          pageHint,
+        )
+      ).content;
     } catch {
-      return best;
+      content = best;
     }
   }
 
-  return best;
+  const snapped = normalizeExtractedContent(
+    snapLyricsToTranscript(transcript, content),
+  );
+  return { content: snapped, transcript };
 }
 
 async function extractStructuredJsonFromVision(
@@ -228,7 +243,7 @@ async function extractStructuredJsonFromVision(
   mimeType: string,
   context: LegacyFileContext,
   pageHint?: string,
-): Promise<SongContent> {
+): Promise<ExtractionOutput> {
   const visionImage = await optimizeImageBufferForVision(fileBuffer, mimeType);
   const text = await callOpenAiVision({
     apiKey,
@@ -253,7 +268,7 @@ async function extractStructuredJsonFromVision(
   if (normalized.lines.length === 0) {
     throw new Error("Model returned no lyric/chord lines");
   }
-  return normalized;
+  return { content: normalized, transcript: null };
 }
 
 async function callOpenAiVision(options: {

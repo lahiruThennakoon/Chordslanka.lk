@@ -37,7 +37,7 @@ Next.js application for **chordslanka.lk** (public site + `/admin`).
 - `/admin/legacy` — staff import JPG/PDF (≤1 MB) → pending legacy queue + extraction job
 - Cron `GET /api/cron/legacy-extract` (set `CRON_SECRET` on Vercel) or `npm run legacy:extract` locally
 - Migration `drizzle/0002_legacy_extraction.sql` — run `npm run db:migrate` on production Neon
-- Legacy AI: set `OPENAI_API_KEY` for JPG/PNG/PDF vision (`gpt-4o-mini` default). PDFs are rasterized via PDFium (optional `LEGACY_PDF_MAX_PAGES`, `LEGACY_PDF_RENDER_SCALE`)
+- Legacy AI: set `OPENAI_API_KEY` for JPG/PNG/PDF vision (default model `gpt-4o`). PDFs are rasterized via PDFium (optional `LEGACY_PDF_MAX_PAGES`, `LEGACY_PDF_RENDER_SCALE`). Sinhala OCR is often wrong — edit **OCR text** in the song editor and **Apply parse**. Migration `0003_extraction_ocr_transcript.sql` stores raw OCR per job.
 
 ## Setup
 

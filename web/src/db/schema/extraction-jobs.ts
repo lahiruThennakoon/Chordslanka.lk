@@ -11,6 +11,7 @@ export const extractionJobs = pgTable("extraction_jobs", {
   status: extractionJobStatusEnum("status").notNull().default("queued"),
   attempts: integer("attempts").notNull().default(0),
   lastError: text("last_error"),
+  ocrTranscript: text("ocr_transcript"),
   resultPreview: jsonb("result_preview"),
   lockedAt: timestamp("locked_at", { withTimezone: true }),
   completedAt: timestamp("completed_at", { withTimezone: true }),

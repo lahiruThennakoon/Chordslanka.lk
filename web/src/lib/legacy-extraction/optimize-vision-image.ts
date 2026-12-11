@@ -16,12 +16,17 @@ export async function optimizeImageBufferForVision(
   const meta = await image.metadata();
   const width = meta.width ?? 0;
   if (width > 0 && width <= MAX_WIDTH_PX) {
-    return { buffer, mimeType };
+    const enhanced = await enhanceForOcr(image).png().toBuffer();
+    return { buffer: enhanced, mimeType: "image/png" };
   }
 
-  const png = await image
+  const png = await enhanceForOcr(image)
     .resize({ width: MAX_WIDTH_PX, withoutEnlargement: true })
     .png()
     .toBuffer();
   return { buffer: png, mimeType: "image/png" };
+}
+
+function enhanceForOcr(pipeline: sharp.Sharp): sharp.Sharp {
+  return pipeline.grayscale().normalize().sharpen({ sigma: 1.2 });
 }

@@ -17,6 +17,7 @@ export type RunExtractionJobResult =
       status: "succeeded";
       content: SongContent;
       note: string | null;
+      transcript: string | null;
     }
   | { ok: false; status: "failed" | "queued"; error: string };
 
@@ -108,6 +109,7 @@ export async function runExtractionJobById(
       .set({
         status: "succeeded",
         resultPreview: preview,
+        ocrTranscript: extracted.transcript,
         lastError: extractionNote,
         completedAt: new Date(),
         lockedAt: null,
@@ -120,6 +122,7 @@ export async function runExtractionJobById(
       status: "succeeded",
       content: preview,
       note: extractionNote,
+      transcript: extracted.transcript,
     };
   } catch (error) {
     const message =

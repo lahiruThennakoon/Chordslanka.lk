@@ -17,6 +17,7 @@ export type SongSourceExtractionContext = {
   previewLineCount: number;
   supportsVision: boolean;
   isPdf: boolean;
+  ocrTranscript: string | null;
 };
 
 export async function getSongSourceExtraction(
@@ -30,6 +31,7 @@ export async function getSongSourceExtraction(
       mimeType: submissionFiles.mimeType,
       jobStatus: extractionJobs.status,
       jobError: extractionJobs.lastError,
+      ocrTranscript: extractionJobs.ocrTranscript,
       resultPreview: extractionJobs.resultPreview,
     })
     .from(submissions)
@@ -61,5 +63,6 @@ export async function getSongSourceExtraction(
     previewLineCount: preview?.lines.length ?? 0,
     supportsVision: isLegacyVisionMime(row.mimeType),
     isPdf: mime === "application/pdf" || mime.endsWith("/pdf"),
+    ocrTranscript: row.ocrTranscript ?? null,
   };
 }

@@ -48,6 +48,7 @@ export default async function AdminSongEditorPage({ params }: PageProps) {
               previewLineCount: sourceExtraction.previewLineCount,
               supportsVision: sourceExtraction.supportsVision,
               isPdf: sourceExtraction.isPdf,
+              ocrTranscript: sourceExtraction.ocrTranscript,
             }
           : null
       }
