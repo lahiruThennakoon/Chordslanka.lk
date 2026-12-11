@@ -1,0 +1,105 @@
+import type { SongContent, SongLine } from "@/lib/song-content";
+
+const SINHALA = /[\u0D80-\u0DFF]/;
+
+export function stripTranscriptFences(text: string): string {
+  let t = text.trim();
+  const fenced = t.match(/```(?:text)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) return fenced[1].trimEnd();
+  if (t.startsWith("```")) {
+    t = t.replace(/^```\w*\n?/, "").replace(/\n?```\s*$/, "");
+  }
+  return t.trimEnd();
+}
+
+export function isSectionHeaderLine(line: string): boolean {
+  const t = line.trim();
+  if (!t || SINHALA.test(t)) return false;
+  if (/^(INTRO|INTER|VERSE|CHORUS|OUTRO)\b/i.test(t)) return true;
+  if (/^[A-Z0-9][A-Z0-9 &/]+$/i.test(t) && t.length <= 48 && !t.includes("|")) {
+    return /[A-Z]{2,}/.test(t);
+  }
+  return false;
+}
+
+export function isBarOrChordLine(line: string): boolean {
+  if (SINHALA.test(line)) return false;
+  const t = line.trim();
+  if (!t) return false;
+  if (isSectionHeaderLine(t)) return false;
+  if (t.includes("|")) return true;
+  const compact = t.replace(/\s/g, "");
+  if (!compact) return false;
+  if (!/^[A-Za-z0-9#b/|+\-–—]+$/.test(compact)) return false;
+  return /[A-G][#b]?|Bb|Eb|Ab|Gb|Db/.test(t);
+}
+
+export function isLyricLine(line: string): boolean {
+  return SINHALA.test(line);
+}
+
+export function parseMonospaceChordSheet(raw: string): SongContent {
+  const text = stripTranscriptFences(raw);
+  const physicalLines = text.split(/\r?\n/);
+
+  const result: SongLine[] = [];
+  let pendingChords: string | undefined;
+
+  const flushChordOnly = () => {
+    if (pendingChords !== undefined) {
+      result.push({ chords: pendingChords.trimEnd() || pendingChords, lyric: "—" });
+      pendingChords = undefined;
+    }
+  };
+
+  for (const line of physicalLines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flushChordOnly();
+      continue;
+    }
+    if (isSectionHeaderLine(trimmed)) {
+      flushChordOnly();
+      result.push({ lyric: trimmed });
+      continue;
+    }
+    if (isBarOrChordLine(line)) {
+      flushChordOnly();
+      pendingChords = line.replace(/\s+$/, "");
+      continue;
+    }
+    if (isLyricLine(line)) {
+      result.push({
+        chords: pendingChords?.trimEnd() || pendingChords,
+        lyric: trimmed,
+      });
+      pendingChords = undefined;
+      continue;
+    }
+    flushChordOnly();
+    result.push({ lyric: trimmed });
+  }
+  flushChordOnly();
+
+  return { version: 1, lines: result };
+}
+
+export function scoreTranscriptParse(
+  raw: string,
+  parsed: SongContent,
+): number {
+  const rawSinhala = countSinhalaLetters(raw);
+  const parsedSinhala = parsed.lines.reduce(
+    (n, line) => n + countSinhalaLetters(line.lyric),
+    0,
+  );
+  if (rawSinhala === 0) return parsed.lines.length > 0 ? 1 : 0;
+  const ratio = parsedSinhala / rawSinhala;
+  const lyricRows = parsed.lines.filter((l) => isLyricLine(l.lyric)).length;
+  return ratio * 0.7 + Math.min(lyricRows / 4, 1) * 0.3;
+}
+
+function countSinhalaLetters(text: string): number {
+  const m = text.match(/[\u0D80-\u0DFF]/g);
+  return m?.length ?? 0;
+}

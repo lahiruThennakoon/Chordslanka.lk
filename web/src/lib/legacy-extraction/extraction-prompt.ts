@@ -1,3 +1,50 @@
+export function buildMonospaceTranscriptionPrompt(options: {
+  title: string;
+  artist: string;
+  pageHint?: string;
+}): string {
+  const pageNote = options.pageHint ? `\n${options.pageHint}\n` : "";
+
+  return `Transcribe this Sri Lankan guitar chord sheet image into PLAIN TEXT ONLY.
+${pageNote}
+Song: ${options.title} — ${options.artist} (do not add a title block unless it is printed on the sheet)
+
+Requirements:
+- Output ONLY the sheet content: section labels, bar lines, chord lines, and Sinhala lyric lines.
+- Preserve row order top-to-bottom and horizontal spacing on chord lines (monospace).
+- Copy every Sinhala word EXACTLY as printed. Never paraphrase or substitute words.
+- If unreadable, use "?" — never invent lyrics.
+- Include INTRO / INTER / bar rows with | pipes exactly as shown.
+- NO JSON, NO markdown fences, NO commentary, NO English explanations.
+`;
+}
+
+export function buildStructureTranscriptPrompt(transcript: string): string {
+  return `Convert this monospace chord sheet transcript into JSON for chordslanka.lk.
+
+Transcript:
+---
+${transcript}
+---
+
+Return ONLY JSON:
+{
+  "version": 1,
+  "lines": [
+    { "chords": "      Cm             F", "lyric": "බඹරෙකු ආවයි නිරිත දිගේයා" },
+    { "lyric": "INTRO" },
+    { "chords": "|Cm | - | F | G/Cm |", "lyric": "—" }
+  ]
+}
+
+Rules:
+- Do not change any Sinhala wording from the transcript — copy lyrics verbatim from transcript lines only.
+- Pair each chord line with the lyric line immediately below it in the transcript.
+- Bar/instrumental rows: lyric "—".
+- Section headers: lyric only, no chords.
+`;
+}
+
 export function buildExtractionPrompt(options: {
   title: string;
   artist: string;

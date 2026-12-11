@@ -4,14 +4,23 @@ import {
   rasterizePdfToPngPages,
 } from "@/lib/legacy-extraction/pdf-to-png";
 import {
-  buildStubExtractionPreview,
-  type LegacyFileContext,
-} from "./stub-extractor";
-import { buildExtractionPrompt } from "./extraction-prompt";
+  buildExtractionPrompt,
+  buildMonospaceTranscriptionPrompt,
+  buildStructureTranscriptPrompt,
+} from "./extraction-prompt";
+import { getExtractionStrategy } from "./extraction-strategy";
+import {
+  parseMonospaceChordSheet,
+  scoreTranscriptParse,
+} from "./parse-monospace-chord-sheet";
 import {
   normalizeExtractedContent,
   parseExtractionResponseText,
 } from "./parse-extraction-response";
+import {
+  buildStubExtractionPreview,
+  type LegacyFileContext,
+} from "./stub-extractor";
 
 const VISION_MIMES = new Set([
   "image/jpeg",
@@ -21,14 +30,14 @@ const VISION_MIMES = new Set([
   "image/webp",
 ]);
 
+const PARSE_SCORE_FALLBACK_THRESHOLD = 0.55;
+
 export function getOpenAiApiKey(): string | undefined {
   return process.env.OPENAI_API_KEY?.trim() || undefined;
 }
 
 export function getOpenAiExtractionModel(): string {
-  return (
-    process.env.OPENAI_EXTRACTION_MODEL?.trim() || "gpt-4o-mini"
-  );
+  return process.env.OPENAI_EXTRACTION_MODEL?.trim() || "gpt-4o";
 }
 
 export function isLegacyVisionMime(mimeType: string | null): boolean {
@@ -126,55 +135,98 @@ async function extractWithOpenAi(
   context: LegacyFileContext,
   pageHint?: string,
 ): Promise<SongContent> {
-  const prompt = buildExtractionPrompt({
-    title: context.title,
-    artist: context.artistName,
-    pageHint,
-  });
-  const dataUrl = `data:${mimeType};base64,${fileBuffer.toString("base64")}`;
-
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: getOpenAiExtractionModel(),
-      temperature: 0,
-      max_tokens: 8192,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a precise OCR transcriber for Sinhala chord sheets. Verbatim copy only; never invent lyrics.",
-        },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: dataUrl, detail: "high" } },
-          ],
-        },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(
-      `OpenAI HTTP ${response.status}${body ? `: ${body.slice(0, 200)}` : ""}`,
+  if (getExtractionStrategy() === "json") {
+    return extractStructuredJsonFromVision(
+      apiKey,
+      fileBuffer,
+      mimeType,
+      context,
+      pageHint,
     );
   }
+  return extractMonospacePipeline(
+    apiKey,
+    fileBuffer,
+    mimeType,
+    context,
+    pageHint,
+  );
+}
 
-  const payload = (await response.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const text = payload.choices?.[0]?.message?.content;
-  if (!text?.trim()) {
-    throw new Error("OpenAI returned empty content");
+async function extractMonospacePipeline(
+  apiKey: string,
+  fileBuffer: Buffer,
+  mimeType: string,
+  context: LegacyFileContext,
+  pageHint?: string,
+): Promise<SongContent> {
+  const transcript = await callOpenAiVision({
+    apiKey,
+    fileBuffer,
+    mimeType,
+    system:
+      "You transcribe printed Sinhala chord sheets to plain text exactly as seen. Never invent lyrics.",
+    userPrompt: buildMonospaceTranscriptionPrompt({
+      title: context.title,
+      artist: context.artistName,
+      pageHint,
+    }),
+    jsonMode: false,
+  });
+
+  if (!transcript.trim()) {
+    throw new Error("OpenAI returned empty transcript");
   }
+
+  const parsed = normalizeExtractedContent(parseMonospaceChordSheet(transcript));
+  const score = scoreTranscriptParse(transcript, parsed);
+
+  if (parsed.lines.length > 0 && score >= PARSE_SCORE_FALLBACK_THRESHOLD) {
+    return parsed;
+  }
+
+  const structured = await callOpenAiText({
+    apiKey,
+    system:
+      "Structure chord sheet transcripts into JSON without changing Sinhala lyrics.",
+    userPrompt: buildStructureTranscriptPrompt(transcript),
+    jsonMode: true,
+  });
+
+  const fromJson = parseExtractionResponseText(structured);
+  if (!fromJson) {
+    if (parsed.lines.length > 0) return parsed;
+    throw new Error("Could not structure transcript into song lines");
+  }
+
+  const normalized = normalizeExtractedContent(fromJson);
+  if (normalized.lines.length === 0) {
+    if (parsed.lines.length > 0) return parsed;
+    throw new Error("Model returned no lyric/chord lines");
+  }
+  return normalized;
+}
+
+async function extractStructuredJsonFromVision(
+  apiKey: string,
+  fileBuffer: Buffer,
+  mimeType: string,
+  context: LegacyFileContext,
+  pageHint?: string,
+): Promise<SongContent> {
+  const text = await callOpenAiVision({
+    apiKey,
+    fileBuffer,
+    mimeType,
+    system:
+      "You are a precise OCR transcriber for Sinhala chord sheets. Verbatim copy only; never invent lyrics.",
+    userPrompt: buildExtractionPrompt({
+      title: context.title,
+      artist: context.artistName,
+      pageHint,
+    }),
+    jsonMode: true,
+  });
 
   const parsed = parseExtractionResponseText(text);
   if (!parsed) {
@@ -185,6 +237,107 @@ async function extractWithOpenAi(
   if (normalized.lines.length === 0) {
     throw new Error("Model returned no lyric/chord lines");
   }
-
   return normalized;
+}
+
+async function callOpenAiVision(options: {
+  apiKey: string;
+  fileBuffer: Buffer;
+  mimeType: string;
+  system: string;
+  userPrompt: string;
+  jsonMode: boolean;
+}): Promise<string> {
+  const dataUrl = `data:${options.mimeType};base64,${options.fileBuffer.toString("base64")}`;
+  const body: Record<string, unknown> = {
+    model: getOpenAiExtractionModel(),
+    temperature: 0,
+    max_tokens: 8192,
+    messages: [
+      { role: "system", content: options.system },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: options.userPrompt },
+          {
+            type: "image_url",
+            image_url: { url: dataUrl, detail: "high" },
+          },
+        ],
+      },
+    ],
+  };
+  if (options.jsonMode) {
+    body.response_format = { type: "json_object" };
+  }
+
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${options.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text().catch(() => "");
+    throw new Error(
+      `OpenAI HTTP ${response.status}${errBody ? `: ${errBody.slice(0, 200)}` : ""}`,
+    );
+  }
+
+  const payload = (await response.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  const text = payload.choices?.[0]?.message?.content;
+  if (!text?.trim()) {
+    throw new Error("OpenAI returned empty content");
+  }
+  return text;
+}
+
+async function callOpenAiText(options: {
+  apiKey: string;
+  system: string;
+  userPrompt: string;
+  jsonMode: boolean;
+}): Promise<string> {
+  const body: Record<string, unknown> = {
+    model: getOpenAiExtractionModel(),
+    temperature: 0,
+    max_tokens: 8192,
+    messages: [
+      { role: "system", content: options.system },
+      { role: "user", content: options.userPrompt },
+    ],
+  };
+  if (options.jsonMode) {
+    body.response_format = { type: "json_object" };
+  }
+
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${options.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text().catch(() => "");
+    throw new Error(
+      `OpenAI HTTP ${response.status}${errBody ? `: ${errBody.slice(0, 200)}` : ""}`,
+    );
+  }
+
+  const payload = (await response.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  const text = payload.choices?.[0]?.message?.content;
+  if (!text?.trim()) {
+    throw new Error("OpenAI returned empty content");
+  }
+  return text;
 }
