@@ -15,11 +15,10 @@ import {
   pickBestStructuredContent,
   scoreTranscriptParse,
 } from "./parse-monospace-chord-sheet";
-import {
-  embeddedPdfTextIsUsable,
-  extractEmbeddedPdfText,
-} from "./pdf-extract-text";
-import { countSinhalaLetters, getOcrEngineMode, transcribeChordSheetImage } from "./ocr-engine";
+import { extractEmbeddedPdfText } from "./pdf-extract-text";
+import { pickPdfTranscript } from "./pick-pdf-transcript";
+import { getOcrEngineMode, transcribeChordSheetImage } from "./ocr-engine";
+import { transcribePdfRasterPage } from "./transcribe-pdf-page";
 import { sanitizeOcrTranscript } from "./sanitize-ocr-text";
 import { snapLyricsToTranscript } from "./snap-lyrics-to-transcript";
 import {
@@ -123,11 +122,6 @@ export async function extractLegacyContent(
   }
 }
 
-function mergeExtractedContents(parts: SongContent[]): SongContent {
-  const lines = parts.flatMap((part) => part.lines);
-  return { version: 1, lines };
-}
-
 async function outputFromTranscript(
   apiKey: string | undefined,
   rawTranscript: string,
@@ -210,25 +204,17 @@ async function extractPdfWithOpenAi(
   pdfBuffer: Buffer,
   context: LegacyFileContext,
 ): Promise<ExtractionOutput> {
-  try {
-    const embedded = await extractEmbeddedPdfText(pdfBuffer);
-    if (embedded && embeddedPdfTextIsUsable(embedded)) {
-      const sin = countSinhalaLetters(embedded);
-      return outputFromTranscript(
-        apiKey,
-        embedded,
-        `OCR: pdf-text (${sin} Sinhala letters, embedded font)`,
-        context,
-      );
-    }
-  } catch {
-    // Scanned PDF or no text layer — use raster OCR below.
-  }
+  const [pages, embedded] = await Promise.all([
+    rasterizePdfToPngPages(pdfBuffer),
+    extractEmbeddedPdfText(pdfBuffer).catch(() => null),
+  ]);
 
-  const pages = await rasterizePdfToPngPages(pdfBuffer);
-  const parts: SongContent[] = [];
+  const embeddedParts =
+    embedded?.split("\n\n--- page ---\n\n").map((p) => p.trim()) ?? [];
+
   const transcripts: string[] = [];
-  const ocrMetas: string[] = [];
+  const metas: string[] = [];
+
   for (let index = 0; index < pages.length; index++) {
     const pageContext: LegacyFileContext = {
       ...context,
@@ -240,26 +226,30 @@ async function extractPdfWithOpenAi(
       pages.length > 1
         ? `This image is page ${index + 1} of ${pages.length} of the chord sheet.`
         : undefined;
-    const pageOutput = await extractWithOpenAi(
+
+    const raster = await transcribePdfRasterPage({
       apiKey,
-      pages[index]!,
-      "image/png",
-      pageContext,
+      pagePng: pages[index]!,
+      context: pageContext,
       pageHint,
+      callOpenAiVision: callOpenAiVision,
+    });
+
+    const pageEmbedded =
+      embeddedParts[index] ??
+      (pages.length === 1 ? embedded?.trim() : null) ??
+      null;
+
+    const picked = pickPdfTranscript(pageEmbedded, raster);
+    transcripts.push(picked.text);
+    metas.push(
+      pages.length > 1 ? `page ${index + 1}: ${picked.meta}` : picked.meta,
     );
-    parts.push(pageOutput.content);
-    if (pageOutput.transcript) transcripts.push(pageOutput.transcript);
-    if (pageOutput.ocrMeta) ocrMetas.push(pageOutput.ocrMeta);
   }
-  const merged = mergeExtractedContents(parts);
-  if (merged.lines.length === 0) {
-    throw new Error("Model returned no lyric/chord lines from PDF");
-  }
-  return {
-    content: merged,
-    transcript: transcripts.length > 0 ? transcripts.join("\n\n--- page ---\n\n") : null,
-    ocrMeta: ocrMetas.length > 0 ? ocrMetas.join(" | ") : null,
-  };
+
+  const fullTranscript = transcripts.join("\n\n--- page ---\n\n");
+  const ocrMeta = `OCR: ${metas.join(" | ")}`;
+  return outputFromTranscript(apiKey, fullTranscript, ocrMeta, context);
 }
 
 async function extractWithOpenAi(

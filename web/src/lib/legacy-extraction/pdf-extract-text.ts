@@ -1,7 +1,6 @@
 import { getPdfMaxPages } from "./pdf-to-png";
-import { countSinhalaLetters } from "./ocr-engine";
 
-/** Pull embedded text from vector PDFs (exact Sinhala — no OCR). */
+/** Pull embedded text from vector PDFs (may be wrong if ToUnicode map is broken). */
 export async function extractEmbeddedPdfText(pdfBuffer: Buffer): Promise<string | null> {
   const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(new Uint8Array(pdfBuffer));
@@ -20,15 +19,4 @@ export async function extractEmbeddedPdfText(pdfBuffer: Buffer): Promise<string 
   const trimmed = merged.trim();
   if (!trimmed) return null;
   return trimmed;
-}
-
-const MIN_EMBEDDED_SINHALA = 12;
-
-/** True when embedded PDF text is worth using instead of raster OCR. */
-export function embeddedPdfTextIsUsable(text: string): boolean {
-  return countSinhalaLetters(text) >= MIN_EMBEDDED_SINHALA && !hasBadOcrGlyphs(text);
-}
-
-export function hasBadOcrGlyphs(text: string): boolean {
-  return /[\uFFFD\u25A1]/.test(text) || text.includes("�");
 }

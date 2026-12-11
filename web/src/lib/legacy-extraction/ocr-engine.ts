@@ -26,9 +26,12 @@ export async function transcribeChordSheetImage(options: {
   openAiBuffer: Buffer;
   mimeType: string;
   openAiTranscribe: (buffer: Buffer, mime: string) => Promise<string>;
+  /** When set, overrides EXTRACTION_OCR_ENGINE for this call only. */
+  engineOverride?: OcrEngineMode;
 }): Promise<TranscribeImageResult> {
-  const { tesseractBuffer, openAiBuffer, mimeType, openAiTranscribe } = options;
-  const mode = getOcrEngineMode();
+  const { tesseractBuffer, openAiBuffer, mimeType, openAiTranscribe, engineOverride } =
+    options;
+  const mode = engineOverride ?? getOcrEngineMode();
 
   if (mode === "openai") {
     const raw = await openAiTranscribe(openAiBuffer, mimeType);
