@@ -46,8 +46,18 @@ async function recognizePass(prepared: Buffer, langs: string): Promise<string> {
   }
 }
 
-export async function recognizeImageWithTesseract(buffer: Buffer): Promise<string> {
+/**
+ * `lyricsOnly` is for pages whose chords come from somewhere else (a PDF text
+ * layer). English is left out there: with it loaded Tesseract reads whole
+ * Sinhala words as Latin ("සිතින්" as "BBS"), and it is slower to start.
+ */
+export async function recognizeImageWithTesseract(
+  buffer: Buffer,
+  options: { lyricsOnly?: boolean } = {},
+): Promise<string> {
   const prepared = await optimizeImageBufferForTesseract(buffer);
+  if (options.lyricsOnly) return recognizePass(prepared, "sin");
+
   const primary = await recognizePass(prepared, getTesseractLangs());
 
   if (!needsProgressionRepair(primary)) return primary;

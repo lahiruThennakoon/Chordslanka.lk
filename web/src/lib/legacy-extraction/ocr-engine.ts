@@ -1,5 +1,5 @@
 import { sanitizeOcrTranscript, scoreTranscriptQuality } from "./sanitize-ocr-text";
-import { recognizeImageWithTesseract } from "./tesseract-ocr";
+import { recognizeImageWithTesseract as recognizeWithTesseract } from "./tesseract-ocr";
 
 export type OcrEngineMode = "openai" | "tesseract" | "auto";
 
@@ -28,10 +28,14 @@ export async function transcribeChordSheetImage(options: {
   openAiTranscribe: (buffer: Buffer, mime: string) => Promise<string>;
   /** When set, overrides EXTRACTION_OCR_ENGINE for this call only. */
   engineOverride?: OcrEngineMode;
+  /** Only the Sinhala lyrics are needed; the chords come from elsewhere. */
+  lyricsOnly?: boolean;
 }): Promise<TranscribeImageResult> {
   const { tesseractBuffer, openAiBuffer, mimeType, openAiTranscribe, engineOverride } =
     options;
   const mode = engineOverride ?? getOcrEngineMode();
+  const recognizeImageWithTesseract = (buffer: Buffer) =>
+    recognizeWithTesseract(buffer, { lyricsOnly: options.lyricsOnly });
 
   if (mode === "openai") {
     const raw = await openAiTranscribe(openAiBuffer, mimeType);

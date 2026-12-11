@@ -16,7 +16,10 @@ import {
   scoreTranscriptParse,
 } from "./parse-monospace-chord-sheet";
 import { extractEmbeddedPdfText } from "./pdf-extract-text";
-import { mergePdfTextWithOcr } from "./merge-pdf-text-with-ocr";
+import {
+  isSinhalaLyricLine,
+  mergePdfTextWithOcr,
+} from "./merge-pdf-text-with-ocr";
 import { pickPdfTranscript } from "./pick-pdf-transcript";
 import { getOcrEngineMode, transcribeChordSheetImage } from "./ocr-engine";
 import { transcribePdfRasterPage } from "./transcribe-pdf-page";
@@ -200,6 +203,12 @@ async function finishMonospaceFromTranscript(
   return { content: snapped, transcript, ocrMeta };
 }
 
+/** A text layer with lyric rows will supply the chord rows around them too. */
+function hasLyricTextLayer(pageEmbedded: string | null): boolean {
+  if (!pageEmbedded) return false;
+  return pageEmbedded.split(/\r?\n/).some((line) => isSinhalaLyricLine(line));
+}
+
 async function extractPdfWithOpenAi(
   apiKey: string | undefined,
   pdfBuffer: Buffer,
@@ -228,25 +237,26 @@ async function extractPdfWithOpenAi(
         ? `This image is page ${index + 1} of ${pages.length} of the chord sheet.`
         : undefined;
 
+    const pageEmbedded =
+      embeddedParts[index] ??
+      (pages.length === 1 ? embedded?.trim() : null) ??
+      null;
+
     const raster = await transcribePdfRasterPage({
       apiKey,
       pagePng: pages[index]!,
       context: pageContext,
       pageHint,
+      lyricsOnly: hasLyricTextLayer(pageEmbedded),
       callOpenAiVision: callOpenAiVision,
     });
-
-    const pageEmbedded =
-      embeddedParts[index] ??
-      (pages.length === 1 ? embedded?.trim() : null) ??
-      null;
 
     if (pageEmbedded && raster.text.trim()) {
       const merged = mergePdfTextWithOcr(pageEmbedded, raster.text);
       if (merged.replacedLines > 0) {
         transcripts.push(merged.text);
         metas.push(
-          `${pages.length > 1 ? `page ${index + 1}: ` : ""}pdf-chords+${raster.engine}-lyrics (${merged.replacedLines}/${merged.lyricLines} lines)`,
+          `${pages.length > 1 ? `page ${index + 1}: ` : ""}pdf-chords+${raster.engine}-lyrics (${merged.replacedLines}/${merged.lyricLines} lines${merged.reconciled ? ", checked against pdf text" : ""})`,
         );
         continue;
       }

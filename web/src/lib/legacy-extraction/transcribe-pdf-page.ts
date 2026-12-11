@@ -18,6 +18,8 @@ export async function transcribePdfRasterPage(options: {
   pagePng: Buffer;
   context: LegacyFileContext;
   pageHint?: string;
+  /** The page's text layer already supplies the chords. */
+  lyricsOnly?: boolean;
   callOpenAiVision: (input: {
     apiKey: string;
     fileBuffer: Buffer;
@@ -36,6 +38,7 @@ export async function transcribePdfRasterPage(options: {
     openAiBuffer: visionImage.buffer,
     mimeType: visionImage.mimeType,
     engineOverride: rasterMode,
+    lyricsOnly: options.lyricsOnly,
     openAiTranscribe: async (buffer, mime) => {
       if (!apiKey) throw new Error("OPENAI_API_KEY not set");
       return callOpenAiVision({

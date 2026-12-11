@@ -97,7 +97,14 @@ async function main() {
     "../src/lib/legacy-extraction/tesseract-ocr"
   );
   const ocrStart = Date.now();
-  const tess = await recognizeImageWithTesseract(pages[0]!).catch(
+  const { isSinhalaLyricLine } = await import(
+    "../src/lib/legacy-extraction/merge-pdf-text-with-ocr"
+  );
+  // Mirror the extractor: a text layer with lyrics means chords come from it.
+  const lyricsOnly = String(embedded ?? "")
+    .split(/\r?\n/)
+    .some((line) => isSinhalaLyricLine(line));
+  const tess = await recognizeImageWithTesseract(pages[0]!, { lyricsOnly }).catch(
     (e) => `ERROR: ${String(e)}`,
   );
   console.info(`\ntesseract took ${Date.now() - ocrStart}ms`);
