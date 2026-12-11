@@ -12,6 +12,34 @@ import { getBlobStore } from "@/lib/storage";
 export const MAX_EXTRACTION_ATTEMPTS = 3;
 
 /**
+ * Give up before the function's own deadline. A host that kills the process
+ * mid-OCR leaves no error behind at all, so the job sits in "processing" with
+ * nothing to explain it; failing first turns that into a readable message.
+ */
+function getExtractionTimeoutMs(): number {
+  const raw = process.env.EXTRACTION_TIMEOUT_MS?.trim();
+  const n = raw ? Number.parseInt(raw, 10) : 200_000;
+  return Number.isFinite(n) && n >= 10_000 ? n : 200_000;
+}
+
+async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Extraction exceeded ${Math.round(ms / 1000)}s`)),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
  * A serverless timeout leaves the row in "processing" forever without this.
  * Must stay above the longest route maxDuration, or a second worker will
  * reclaim a job that is still running.
@@ -100,15 +128,14 @@ export async function runExtractionJobById(
       throw new Error("Submission file bytes missing in storage");
     }
 
-    const extracted = await extractLegacyContent(
-      fileBuffer,
-      fileMeta.mimeType,
-      {
+    const extracted = await withTimeout(
+      extractLegacyContent(fileBuffer, fileMeta.mimeType, {
         title: sub.title,
         artistName: sub.artistName,
         originalFilename: fileMeta.originalFilename,
         mimeType: fileMeta.mimeType,
-      },
+      }),
+      getExtractionTimeoutMs(),
     );
 
     const preview = extracted.content;
