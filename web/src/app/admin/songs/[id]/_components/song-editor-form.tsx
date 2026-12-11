@@ -16,6 +16,23 @@ import {
   type SongExtractionPanelProps,
 } from "./song-extraction-panel";
 
+/** Only the handle arms dragging, so the text inputs stay selectable. */
+function DragHandle({ onGrab }: { onGrab: (grabbed: boolean) => void }) {
+  return (
+    <span
+      onMouseDown={() => onGrab(true)}
+      onMouseUp={() => onGrab(false)}
+      onTouchStart={() => onGrab(true)}
+      onTouchEnd={() => onGrab(false)}
+      title="Drag to reorder"
+      aria-hidden
+      className="cursor-grab select-none px-1 text-sm leading-none text-zinc-400 active:cursor-grabbing"
+    >
+      ⠿
+    </span>
+  );
+}
+
 function MoveControls({
   index,
   total,
@@ -91,6 +108,8 @@ export function SongEditorForm({
   const [error, setError] = useState<string | null>(null);
   const [lastSavedStatus, setLastSavedStatus] =
     useState<EditableSongStatus>(initialStatus);
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   function updateLine(index: number, patch: Partial<SongLine>) {
     setLines((prev) =>
@@ -112,6 +131,19 @@ export function SongEditorForm({
 
   function addDivider() {
     setLines((prev) => [...prev, { lyric: DIVIDER_LINE }]);
+  }
+
+  function moveLineTo(from: number, to: number) {
+    if (from === to) return;
+    setLines((prev) => {
+      if (from < 0 || from >= prev.length || to < 0 || to >= prev.length) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   }
 
   function moveLine(index: number, delta: number) {
@@ -234,20 +266,68 @@ export function SongEditorForm({
         </button>
       </div>
       <div className="space-y-4">
-        {lines.map((line, index) =>
-          isDividerLine(line.lyric) && !line.chords?.trim() ? (
+        {lines.map((line, index) => {
+          const isDivider = isDividerLine(line.lyric) && !line.chords?.trim();
+          return (
             <div
               key={index}
-              className="rounded-md border border-dashed border-zinc-300 bg-zinc-50 p-3"
+              draggable={draggingIndex === index}
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                // Firefox ignores a drag that carries no payload.
+                e.dataTransfer.setData("text/plain", String(index));
+              }}
+              onDragOver={(e) => {
+                if (draggingIndex === null) return;
+                e.preventDefault();
+                setDropIndex(index);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (draggingIndex !== null) moveLineTo(draggingIndex, index);
+                setDraggingIndex(null);
+                setDropIndex(null);
+              }}
+              onDragEnd={() => {
+                setDraggingIndex(null);
+                setDropIndex(null);
+              }}
+              className={`rounded-md border p-3 ${
+                isDivider
+                  ? "border-dashed border-zinc-300 bg-zinc-50"
+                  : "border-zinc-200 bg-white"
+              } ${draggingIndex === index ? "opacity-50" : ""} ${
+                dropIndex === index && draggingIndex !== index
+                  ? "ring-2 ring-emerald-500"
+                  : ""
+              }`}
             >
-              <div className="flex items-center gap-3">
-                <hr className="flex-1 border-zinc-400" />
-                <span className="text-xs uppercase tracking-wide text-zinc-500">
-                  Section break
-                </span>
-                <hr className="flex-1 border-zinc-400" />
-              </div>
+              {isDivider ? (
+                <div className="flex items-center gap-3">
+                  <hr className="flex-1 border-zinc-400" />
+                  <span className="text-xs uppercase tracking-wide text-zinc-500">
+                    Section break
+                  </span>
+                  <hr className="flex-1 border-zinc-400" />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    value={line.chords ?? ""}
+                    onChange={(e) => updateLine(index, { chords: e.target.value })}
+                    placeholder="Chords (e.g. Am  G  F)"
+                    className="w-full font-mono text-sm text-emerald-800"
+                  />
+                  <input
+                    value={line.lyric}
+                    onChange={(e) => updateLine(index, { lyric: e.target.value })}
+                    placeholder="Lyric line"
+                    className="w-full font-mono text-sm"
+                  />
+                </div>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-4">
+                <DragHandle onGrab={(grabbed) => setDraggingIndex(grabbed ? index : null)} />
                 <MoveControls
                   index={index}
                   total={lines.length}
@@ -260,63 +340,26 @@ export function SongEditorForm({
                 >
                   Add line below
                 </button>
+                {isDivider ? null : (
+                  <button
+                    type="button"
+                    onClick={() => insertAfter(index, { lyric: DIVIDER_LINE })}
+                    className="text-xs text-zinc-600 hover:underline"
+                  >
+                    Add section break below
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => removeLine(index)}
                   className="text-xs text-red-600 hover:underline"
                 >
-                  Remove
+                  {isDivider ? "Remove" : "Remove line"}
                 </button>
               </div>
             </div>
-          ) : (
-            <div
-              key={index}
-              className="rounded-md border border-zinc-200 bg-white p-3 space-y-2"
-            >
-              <input
-                value={line.chords ?? ""}
-                onChange={(e) => updateLine(index, { chords: e.target.value })}
-                placeholder="Chords (e.g. Am  G  F)"
-                className="w-full font-mono text-sm text-emerald-800"
-              />
-              <input
-                value={line.lyric}
-                onChange={(e) => updateLine(index, { lyric: e.target.value })}
-                placeholder="Lyric line"
-                className="w-full font-mono text-sm"
-              />
-              <div className="flex flex-wrap items-center gap-4">
-                <MoveControls
-                  index={index}
-                  total={lines.length}
-                  onMove={moveLine}
-                />
-                <button
-                  type="button"
-                  onClick={() => insertAfter(index, { lyric: "", chords: "" })}
-                  className="text-xs text-zinc-600 hover:underline"
-                >
-                  Add line below
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertAfter(index, { lyric: DIVIDER_LINE })}
-                  className="text-xs text-zinc-600 hover:underline"
-                >
-                  Add section break below
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeLine(index)}
-                  className="text-xs text-red-600 hover:underline"
-                >
-                  Remove line
-                </button>
-              </div>
-            </div>
-          ),
-        )}
+          );
+        })}
       </div>
 
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
