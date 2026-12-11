@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/db";
 
 export const instant = false;
+import { alignChordsToLyric } from "@/lib/chord-alignment";
 import {
   isChordOnlyPlaceholder,
   isDividerLine,
@@ -43,22 +44,52 @@ export default async function PublicSongPage({ params }: PageProps) {
             Contributed by {song.contributorName}
           </p>
         ) : null}
-        {/* Chord offsets are column counts, so both rows need one monospace grid. */}
-        <article className="mt-8 space-y-4 overflow-x-auto font-mono text-sm leading-relaxed">
+        <article className="mt-8 space-y-4 overflow-x-auto text-sm leading-relaxed">
           {content.lines.length === 0 ? (
-            <p className="text-zinc-500 font-sans">Chord sheet coming soon.</p>
+            <p className="text-zinc-500">Chord sheet coming soon.</p>
           ) : (
             content.lines.map((line, i) => {
               if (isDividerLine(line.lyric) && !line.chords?.trim()) {
                 return <hr key={i} className="border-zinc-300" />;
               }
+              const chords = line.chords ?? "";
               const lyric = isChordOnlyPlaceholder(line.lyric) ? "" : line.lyric;
+
+              // Chord-only rows have no lyric to anchor to, so the stored
+              // column spacing is all that positions them.
+              if (!lyric) {
+                return chords.trim() ? (
+                  <p
+                    key={i}
+                    className="w-max min-w-full whitespace-pre font-mono text-emerald-800"
+                  >
+                    {chords}
+                  </p>
+                ) : null;
+              }
+
+              if (!chords.trim()) {
+                return (
+                  <p key={i} className="whitespace-pre-wrap">
+                    {lyric}
+                  </p>
+                );
+              }
+
               return (
-                <div key={i} className="w-max min-w-full">
-                  {line.chords?.trim() ? (
-                    <p className="whitespace-pre text-emerald-800">{line.chords}</p>
-                  ) : null}
-                  {lyric ? <p className="whitespace-pre">{lyric}</p> : null}
+                <div key={i} className="flex w-max min-w-full">
+                  {alignChordsToLyric(chords, lyric).map((segment, j) => (
+                    <span key={j} className="flex flex-col">
+                      <span
+                        className={`whitespace-pre font-mono text-emerald-800 ${
+                          segment.chord ? "pr-3" : ""
+                        }`}
+                      >
+                        {segment.chord}
+                      </span>
+                      <span className="whitespace-pre">{segment.text}</span>
+                    </span>
+                  ))}
                 </div>
               );
             })
