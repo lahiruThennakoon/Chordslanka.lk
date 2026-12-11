@@ -115,12 +115,9 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
       </ul>
       {props.isPdf ? (
         <p className="mt-3 text-xs text-amber-900">
-          <strong>PDF:</strong> OpenAI vision does not read PDFs yet. Export a page as{" "}
-          <strong>JPG/PNG</strong> and import via{" "}
-          <Link href="/admin/legacy" className="underline">
-            Legacy import
-          </Link>
-          , or type chords manually while viewing the file.
+          <strong>PDF:</strong> We rasterize each page (up to 3 by default) and send
+          PNGs to vision. Use <strong>Run AI extraction</strong>, then{" "}
+          <strong>Load extracted lines</strong> and save.
         </p>
       ) : null}
       {!props.supportsVision && !props.isPdf && props.mimeType ? (

@@ -37,7 +37,7 @@ Next.js application for **chordslanka.lk** (public site + `/admin`).
 - `/admin/legacy` — staff import JPG/PDF (≤1 MB) → pending legacy queue + extraction job
 - Cron `GET /api/cron/legacy-extract` (set `CRON_SECRET` on Vercel) or `npm run legacy:extract` locally
 - Migration `drizzle/0002_legacy_extraction.sql` — run `npm run db:migrate` on production Neon
-- Legacy AI: set `OPENAI_API_KEY` for JPG/PNG vision (`gpt-4o-mini` default); PDF still uses stub until PDF support ships
+- Legacy AI: set `OPENAI_API_KEY` for JPG/PNG/PDF vision (`gpt-4o-mini` default). PDFs are rasterized via PDFium (optional `LEGACY_PDF_MAX_PAGES`, `LEGACY_PDF_RENDER_SCALE`)
 
 ## Setup
 

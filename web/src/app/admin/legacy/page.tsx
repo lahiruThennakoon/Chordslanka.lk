@@ -59,8 +59,9 @@ export default async function AdminLegacyPage() {
       <p className="text-xs text-zinc-500">
         Worker runs on Vercel Cron (<code>/api/cron/legacy-extract</code>) or{" "}
         <code>npm run legacy:extract</code> locally. With{" "}
-        <code>OPENAI_API_KEY</code>, JPG/PNG sheets are transcribed via vision;
-        otherwise stub text is stored (see job <code>last_error</code> note).
+        <code>OPENAI_API_KEY</code>, JPG/PNG/PDF sheets are transcribed (PDF
+        pages rasterized first); otherwise stub text is stored (see job{" "}
+        <code>last_error</code> note).
       </p>
 
       <Link href="/admin/queue" className="text-sm text-zinc-600 underline">
