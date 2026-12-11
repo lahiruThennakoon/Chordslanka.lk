@@ -31,11 +31,18 @@ function enhanceForOcr(pipeline: sharp.Sharp): sharp.Sharp {
   return pipeline.grayscale().normalize().sharpen({ sigma: 1.2 });
 }
 
-/** Width fed to Tesseract: higher is more accurate but slower on serverless. */
+/**
+ * Width fed to Tesseract. 4000 reads Sinhala best but costs roughly four
+ * times the pixels of 2000, which a memory-capped serverless function cannot
+ * always hold alongside the decoder; step down there unless told otherwise.
+ */
 function getTesseractTargetWidth(): number {
   const raw = process.env.TESSERACT_TARGET_WIDTH?.trim();
-  const n = raw ? Number.parseInt(raw, 10) : 4000;
-  return Number.isFinite(n) && n >= 800 ? Math.min(n, 6000) : 4000;
+  if (raw) {
+    const n = Number.parseInt(raw, 10);
+    if (Number.isFinite(n) && n >= 800) return Math.min(n, 6000);
+  }
+  return process.env.VERCEL ? 3000 : 4000;
 }
 
 function enhanceForTesseract(pipeline: sharp.Sharp): sharp.Sharp {

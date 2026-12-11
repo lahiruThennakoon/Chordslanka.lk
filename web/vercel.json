@@ -1,4 +1,18 @@
 {
+  "functions": {
+    "src/app/api/cron/legacy-extract/route.ts": {
+      "memory": 3009
+    },
+    "src/app/api/admin/legacy/upload/route.ts": {
+      "memory": 3009
+    },
+    "src/app/api/admin/songs/[id]/run-extraction/route.ts": {
+      "memory": 3009
+    },
+    "src/app/api/upload/route.ts": {
+      "memory": 3009
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/legacy-extract",
