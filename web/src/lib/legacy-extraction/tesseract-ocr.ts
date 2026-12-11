@@ -8,12 +8,14 @@ function getTesseractCachePath(): string {
 }
 
 export function getTesseractLangs(): string {
-  return process.env.TESSERACT_LANGS?.trim() || "sin";
+  return process.env.TESSERACT_LANGS?.trim() || "sin+eng";
 }
 
 /**
- * Sinhala OCR. Runs a single recognition pass: the chord rows come from the PDF
- * text layer, so adding English here only doubles the cold-start cost.
+ * Sinhala OCR. Scanned sheets have no text layer to take the chords from, and
+ * a Sinhala-only pass reads "Am D" as Sinhala letters, so English is loaded
+ * too. It must stay a single pass: chord columns are only comparable to the
+ * lyric below them when both rows come off the same recognition grid.
  */
 export async function recognizeImageWithTesseract(buffer: Buffer): Promise<string> {
   const prepared = await optimizeImageBufferForTesseract(buffer);
