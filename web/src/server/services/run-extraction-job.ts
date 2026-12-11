@@ -12,7 +12,7 @@ import { getBlobStore } from "@/lib/storage";
 export const MAX_EXTRACTION_ATTEMPTS = 3;
 
 /** A serverless timeout leaves the row in "processing" forever without this. */
-const STALE_LOCK_MS = 150 * 1000;
+export const STALE_LOCK_MS = 150 * 1000;
 
 function isStaleLock(lockedAt: Date | null): boolean {
   if (!lockedAt) return true;

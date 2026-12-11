@@ -26,7 +26,7 @@ export default async function AdminLegacyPage() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-5">
         <div className="rounded-md border border-zinc-200 bg-white p-3 text-sm">
           <p className="text-xs text-zinc-500">Queued</p>
           <p className="text-2xl font-semibold tabular-nums">{extraction.queued}</p>
@@ -35,6 +35,14 @@ export default async function AdminLegacyPage() {
           <p className="text-xs text-zinc-500">Processing</p>
           <p className="text-2xl font-semibold tabular-nums">
             {extraction.processing}
+          </p>
+        </div>
+        <div className="rounded-md border border-zinc-200 bg-white p-3 text-sm">
+          <p className="text-xs text-zinc-500" title="Worker stopped mid-job">
+            Stalled
+          </p>
+          <p className="text-2xl font-semibold tabular-nums text-amber-700">
+            {extraction.stalled}
           </p>
         </div>
         <div className="rounded-md border border-zinc-200 bg-white p-3 text-sm">

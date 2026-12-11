@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   extractionJobs,
@@ -6,11 +6,33 @@ import {
 } from "@/db/schema";
 import {
   MAX_EXTRACTION_ATTEMPTS,
+  STALE_LOCK_MS,
   runExtractionJobById,
 } from "@/server/services/run-extraction-job";
 
 const DEFAULT_DAILY_CAP = 100;
 const BATCH_SIZE = 5;
+
+/** Leave room inside the function timeout to finish the job in flight. */
+const BATCH_TIME_BUDGET_MS = 45 * 1000;
+
+function staleLockCutoff(): Date {
+  return new Date(Date.now() - STALE_LOCK_MS);
+}
+
+/** A worker killed mid-job leaves "processing" behind, so take those back. */
+function claimableStatus() {
+  return or(
+    eq(extractionJobs.status, "queued"),
+    and(
+      eq(extractionJobs.status, "processing"),
+      or(
+        isNull(extractionJobs.lockedAt),
+        lt(extractionJobs.lockedAt, staleLockCutoff()),
+      ),
+    ),
+  );
+}
 
 function startOfUtcDay(): Date {
   const d = new Date();
@@ -62,7 +84,7 @@ export async function runLegacyExtractionBatch(
     .innerJoin(submissions, eq(extractionJobs.submissionId, submissions.id))
     .where(
       and(
-        eq(extractionJobs.status, "queued"),
+        claimableStatus(),
         eq(submissions.status, "pending"),
         lt(extractionJobs.attempts, MAX_EXTRACTION_ATTEMPTS),
       ),
@@ -70,17 +92,21 @@ export async function runLegacyExtractionBatch(
     .orderBy(extractionJobs.createdAt)
     .limit(take);
 
+  const deadline = Date.now() + BATCH_TIME_BUDGET_MS;
+  let processed = 0;
   let succeeded = 0;
   let failed = 0;
 
   for (const job of queued) {
+    if (Date.now() > deadline) break;
+    processed++;
     const result = await runExtractionJobById(db, job.id);
     if (result.ok) succeeded++;
     else failed++;
   }
 
   return {
-    processed: queued.length,
+    processed,
     succeeded,
     failed,
     skippedCap: false,
@@ -94,10 +120,25 @@ export async function getLegacyExtractionQueueCounts(db: Db) {
     .where(inArray(extractionJobs.status, ["queued", "processing", "failed"]))
     .groupBy(extractionJobs.status);
 
+  const [stalledRow] = await db
+    .select({ n: count() })
+    .from(extractionJobs)
+    .where(
+      and(
+        eq(extractionJobs.status, "processing"),
+        or(
+          isNull(extractionJobs.lockedAt),
+          lt(extractionJobs.lockedAt, staleLockCutoff()),
+        ),
+      ),
+    );
+
   const map = Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
+  const stalled = Number(stalledRow?.n ?? 0);
   return {
     queued: map.queued ?? 0,
-    processing: map.processing ?? 0,
+    processing: Math.max((map.processing ?? 0) - stalled, 0),
+    stalled,
     failed: map.failed ?? 0,
     processedToday: await countLegacyProcessedToday(db),
     dailyCap: getLegacyDailyCap(),
