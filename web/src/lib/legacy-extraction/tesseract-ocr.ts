@@ -1,6 +1,10 @@
 import os from "node:os";
 import path from "node:path";
 import { optimizeImageBufferForTesseract } from "./optimize-vision-image";
+import {
+  needsProgressionRepair,
+  repairChordProgressions,
+} from "./repair-chord-progressions";
 
 /** Serverless filesystems are read-only apart from the temp dir. */
 function getTesseractCachePath(): string {
@@ -17,11 +21,10 @@ export function getTesseractLangs(): string {
  * too. It must stay a single pass: chord columns are only comparable to the
  * lyric below them when both rows come off the same recognition grid.
  */
-export async function recognizeImageWithTesseract(buffer: Buffer): Promise<string> {
-  const prepared = await optimizeImageBufferForTesseract(buffer);
+async function recognizePass(prepared: Buffer, langs: string): Promise<string> {
   const { createWorker } = await import("tesseract.js");
 
-  const worker = await createWorker(getTesseractLangs(), 1, {
+  const worker = await createWorker(langs, 1, {
     logger: () => {},
     cachePath: getTesseractCachePath(),
   });
@@ -40,5 +43,21 @@ export async function recognizeImageWithTesseract(buffer: Buffer): Promise<strin
     return trimmed;
   } finally {
     await worker.terminate();
+  }
+}
+
+export async function recognizeImageWithTesseract(buffer: Buffer): Promise<string> {
+  const prepared = await optimizeImageBufferForTesseract(buffer);
+  const primary = await recognizePass(prepared, getTesseractLangs());
+
+  if (!needsProgressionRepair(primary)) return primary;
+
+  try {
+    const latin = await recognizePass(prepared, "eng");
+    return repairChordProgressions(primary, latin).text;
+  } catch (error) {
+    // The repair is a bonus pass; a usable transcript already exists.
+    console.warn("[tesseract] progression repair pass failed", error);
+    return primary;
   }
 }
