@@ -11,6 +11,14 @@ import { getBlobStore } from "@/lib/storage";
 
 export const MAX_EXTRACTION_ATTEMPTS = 3;
 
+/** A serverless timeout leaves the row in "processing" forever without this. */
+const STALE_LOCK_MS = 5 * 60 * 1000;
+
+function isStaleLock(lockedAt: Date | null): boolean {
+  if (!lockedAt) return true;
+  return Date.now() - lockedAt.getTime() > STALE_LOCK_MS;
+}
+
 export type RunExtractionJobResult =
   | {
       ok: true;
@@ -31,6 +39,7 @@ export async function runExtractionJobById(
       submissionId: extractionJobs.submissionId,
       attempts: extractionJobs.attempts,
       status: extractionJobs.status,
+      lockedAt: extractionJobs.lockedAt,
     })
     .from(extractionJobs)
     .where(eq(extractionJobs.id, jobId))
@@ -40,7 +49,7 @@ export async function runExtractionJobById(
     return { ok: false, status: "failed", error: "Extraction job not found" };
   }
 
-  if (jobRow.status === "processing") {
+  if (jobRow.status === "processing" && !isStaleLock(jobRow.lockedAt)) {
     return { ok: false, status: "queued", error: "Extraction already running" };
   }
 

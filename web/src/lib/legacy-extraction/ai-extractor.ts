@@ -16,6 +16,7 @@ import {
   scoreTranscriptParse,
 } from "./parse-monospace-chord-sheet";
 import { extractEmbeddedPdfText } from "./pdf-extract-text";
+import { mergePdfTextWithOcr } from "./merge-pdf-text-with-ocr";
 import { pickPdfTranscript } from "./pick-pdf-transcript";
 import { getOcrEngineMode, transcribeChordSheetImage } from "./ocr-engine";
 import { transcribePdfRasterPage } from "./transcribe-pdf-page";
@@ -239,6 +240,17 @@ async function extractPdfWithOpenAi(
       embeddedParts[index] ??
       (pages.length === 1 ? embedded?.trim() : null) ??
       null;
+
+    if (pageEmbedded && raster.text.trim()) {
+      const merged = mergePdfTextWithOcr(pageEmbedded, raster.text);
+      if (merged.replacedLines > 0) {
+        transcripts.push(merged.text);
+        metas.push(
+          `${pages.length > 1 ? `page ${index + 1}: ` : ""}pdf-chords+${raster.engine}-lyrics (${merged.replacedLines}/${merged.lyricLines} lines)`,
+        );
+        continue;
+      }
+    }
 
     const picked = pickPdfTranscript(pageEmbedded, raster);
     transcripts.push(picked.text);
