@@ -144,6 +144,12 @@ export function SongExtractionPanel(props: SongExtractionPanelProps) {
           {loading === "load" ? "Loading…" : "Load extracted lines"}
         </button>
       </div>
+      <p className="mt-3 text-xs text-amber-900/90">
+        AI can misread Sinhala or skip intro bars — always compare to the source
+        file. For better OCR set{" "}
+        <code className="text-[11px]">OPENAI_EXTRACTION_MODEL=gpt-4o</code> on
+        Vercel and re-run extraction.
+      </p>
       {message ? <p className="mt-2 text-xs text-emerald-800">{message}</p> : null}
       {error ? <p className="mt-2 text-xs text-red-700">{error}</p> : null}
     </div>

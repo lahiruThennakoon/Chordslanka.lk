@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseExtractionResponseText } from "./parse-extraction-response";
+import {
+  normalizeExtractedContent,
+  parseExtractionResponseText,
+} from "./parse-extraction-response";
 
 describe("parseExtractionResponseText", () => {
   it("parses raw JSON", () => {
@@ -10,6 +13,18 @@ describe("parseExtractionResponseText", () => {
       }),
     );
     expect(result?.lines[0]?.lyric).toBe("hello");
+  });
+
+  it("drops placeholder lyric lines", () => {
+    const result = normalizeExtractedContent({
+      version: 1,
+      lines: [
+        { lyric: "Lyric line", chords: "Cm" },
+        { lyric: "බඹරෙකු ආවයි", chords: "Cm F" },
+      ],
+    });
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]?.lyric).toContain("බඹරෙකු");
   });
 
   it("parses fenced JSON", () => {

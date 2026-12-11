@@ -32,6 +32,8 @@ export function parseExtractionResponseText(text: string): SongContent | null {
   return null;
 }
 
+const PLACEHOLDER_LYRIC = /^lyric\s*line$/i;
+
 export function normalizeExtractedContent(content: SongContent): SongContent {
   return parseSongContent({
     version: 1,
@@ -40,6 +42,9 @@ export function normalizeExtractedContent(content: SongContent): SongContent {
         lyric: line.lyric.trim(),
         chords: line.chords?.trim() || undefined,
       }))
-      .filter((line) => line.lyric.length > 0 || (line.chords?.length ?? 0) > 0),
+      .filter((line) => {
+        if (PLACEHOLDER_LYRIC.test(line.lyric)) return false;
+        return line.lyric.length > 0 || (line.chords?.length ?? 0) > 0;
+      }),
   });
 }

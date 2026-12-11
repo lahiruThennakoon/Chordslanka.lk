@@ -7,6 +7,7 @@ import {
   buildStubExtractionPreview,
   type LegacyFileContext,
 } from "./stub-extractor";
+import { buildExtractionPrompt } from "./extraction-prompt";
 import {
   normalizeExtractedContent,
   parseExtractionResponseText,
@@ -35,25 +36,6 @@ export function isLegacyVisionMime(mimeType: string | null): boolean {
   const lower = mimeType.toLowerCase();
   return VISION_MIMES.has(lower) || isPdfMime(lower);
 }
-
-const EXTRACTION_PROMPT = `You transcribe Sinhala/English guitar chord sheets from images for chordslanka.lk.
-
-Return ONLY valid JSON (no markdown prose) in this shape:
-{
-  "version": 1,
-  "lines": [
-    { "chords": "Am G C", "lyric": "lyric text for that line" },
-    { "lyric": "line with no chords above" }
-  ]
-}
-
-Rules:
-- Preserve chord names and lyric text as accurately as possible.
-- Put chord lines in "chords" and lyric lines in "lyric". Pair them when the sheet shows chords above lyrics.
-- If unreadable, still return best-effort lines; do not refuse.
-- Song title: {{title}}
-- Artist: {{artist}}
-`;
 
 export type ExtractLegacyResult =
   | { mode: "openai"; content: SongContent }
@@ -116,17 +98,17 @@ async function extractPdfWithOpenAi(
         ? `${context.originalFilename} (page ${index + 1})`
         : `page ${index + 1}`,
     };
-    const pagePromptSuffix =
+    const pageHint =
       pages.length > 1
-        ? `\nThis image is page ${index + 1} of ${pages.length} of the chord sheet.`
-        : "";
+        ? `This image is page ${index + 1} of ${pages.length} of the chord sheet.`
+        : undefined;
     parts.push(
       await extractWithOpenAi(
         apiKey,
         pages[index]!,
         "image/png",
         pageContext,
-        pagePromptSuffix,
+        pageHint,
       ),
     );
   }
@@ -142,13 +124,13 @@ async function extractWithOpenAi(
   fileBuffer: Buffer,
   mimeType: string,
   context: LegacyFileContext,
-  promptSuffix = "",
+  pageHint?: string,
 ): Promise<SongContent> {
-  const prompt =
-    EXTRACTION_PROMPT.replace("{{title}}", context.title).replace(
-      "{{artist}}",
-      context.artistName,
-    ) + promptSuffix;
+  const prompt = buildExtractionPrompt({
+    title: context.title,
+    artist: context.artistName,
+    pageHint,
+  });
   const dataUrl = `data:${mimeType};base64,${fileBuffer.toString("base64")}`;
 
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -159,9 +141,15 @@ async function extractWithOpenAi(
     },
     body: JSON.stringify({
       model: getOpenAiExtractionModel(),
-      temperature: 0.2,
-      max_tokens: 4096,
+      temperature: 0,
+      max_tokens: 8192,
+      response_format: { type: "json_object" },
       messages: [
+        {
+          role: "system",
+          content:
+            "You are a precise OCR transcriber for Sinhala chord sheets. Verbatim copy only; never invent lyrics.",
+        },
         {
           role: "user",
           content: [
