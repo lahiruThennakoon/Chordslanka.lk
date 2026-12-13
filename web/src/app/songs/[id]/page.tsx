@@ -25,7 +25,6 @@ export default async function PublicSongPage({ params }: PageProps) {
       artistName={song.artistDisplayName}
       keySignature={song.keySignature}
       beat={song.beat}
-      tempoBpm={song.tempoBpm}
       capo={song.capo}
       contributorName={song.contributorName}
       lines={content.lines}

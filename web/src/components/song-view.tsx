@@ -7,7 +7,6 @@ export type SongViewProps = {
   artistName: string | null;
   keySignature: string | null;
   beat?: string | null;
-  tempoBpm?: number | null;
   capo?: number | null;
   contributorName: string | null;
   lines: SongLine[];
@@ -19,7 +18,6 @@ export function SongView({
   artistName,
   keySignature,
   beat,
-  tempoBpm,
   capo,
   contributorName,
   lines,
@@ -56,7 +54,6 @@ export function SongView({
             lines={lines}
             keySignature={keySignature}
             beat={beat ?? null}
-            tempoBpm={tempoBpm ?? null}
             capo={capo ?? null}
           />
         )}

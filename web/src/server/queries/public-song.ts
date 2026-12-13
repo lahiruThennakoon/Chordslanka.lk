@@ -12,7 +12,6 @@ export async function getPublishedSong(db: Db, songId: string) {
       contentJson: songs.contentJson,
       keySignature: songs.keySignature,
       beat: songs.beat,
-      tempoBpm: songs.tempoBpm,
       capo: songs.capo,
     })
     .from(songs)

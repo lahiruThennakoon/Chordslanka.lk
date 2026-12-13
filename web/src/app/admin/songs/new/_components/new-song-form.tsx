@@ -105,7 +105,7 @@ export function NewSongForm() {
       <div>
         <SongDetailsFields value={details} onChange={setDetails} />
         <p className="mt-2 text-xs text-zinc-500">
-          All four are optional. They are shown at the top of the song page.
+          All three are optional. They are shown at the top of the song page.
         </p>
       </div>
 

@@ -41,7 +41,6 @@ export default async function AdminSongEditorPage({ params }: PageProps) {
       initialDetails={{
         keySignature: song.keySignature ?? "",
         beat: song.beat ?? "",
-        tempoBpm: song.tempoBpm?.toString() ?? "",
         capo: song.capo?.toString() ?? "",
       }}
       sourceExtraction={

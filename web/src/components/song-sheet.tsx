@@ -27,13 +27,11 @@ export function SongSheet({
   lines,
   keySignature,
   beat,
-  tempoBpm,
   capo,
 }: {
   lines: SongLine[];
   keySignature: string | null;
   beat: string | null;
-  tempoBpm: number | null;
   capo: number | null;
 }) {
   const [semitones, setSemitones] = useState(0);
@@ -122,14 +120,6 @@ export function SongSheet({
           <div>
             <dt className={labelClass}>Beat</dt>
             <dd className="mt-1.5 font-semibold text-zinc-900">{beat}</dd>
-          </div>
-        ) : null}
-        {tempoBpm ? (
-          <div>
-            <dt className={labelClass}>Tempo</dt>
-            <dd className="mt-1.5 font-semibold text-zinc-900">
-              {tempoBpm} <span className="font-normal text-zinc-500">BPM</span>
-            </dd>
           </div>
         ) : null}
         {capo ? (

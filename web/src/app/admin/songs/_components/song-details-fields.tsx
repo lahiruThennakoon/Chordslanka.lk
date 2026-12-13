@@ -1,25 +1,23 @@
 "use client";
 
-import { COMMON_BEATS } from "@/lib/song-details";
+import { COMMON_BEATS, MAJOR_KEYS, MINOR_KEYS, normalizeKey } from "@/lib/song-details";
 
 export type SongDetailsFormValue = {
   keySignature: string;
   beat: string;
-  tempoBpm: string;
   capo: string;
 };
 
 export const emptySongDetailsForm: SongDetailsFormValue = {
   keySignature: "",
   beat: "",
-  tempoBpm: "",
   capo: "",
 };
 
 const inputClass =
   "mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
 
-/** Key, beat, tempo and capo: the facts a player wants before the first bar. */
+/** Key, beat and capo: the facts a player wants before the first bar. */
 export function SongDetailsFields({
   value,
   onChange,
@@ -29,17 +27,37 @@ export function SongDetailsFields({
 }) {
   const set = (patch: Partial<SongDetailsFormValue>) => onChange({ ...value, ...patch });
 
+  // A key saved before the list existed ("A minor", "G") still selects its entry.
+  const selectedKey = normalizeKey(value.keySignature) ?? "";
+  const unlisted = value.keySignature.trim() && !selectedKey ? value.keySignature : null;
+
   return (
-    <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+    <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <legend className="sr-only">Song details</legend>
       <label className="block text-sm font-medium">
         Key
-        <input
-          value={value.keySignature}
+        <select
+          value={unlisted ?? selectedKey}
           onChange={(e) => set({ keySignature: e.target.value })}
-          placeholder="D major"
           className={inputClass}
-        />
+        >
+          <option value="">Not set</option>
+          {unlisted ? <option value={unlisted}>{unlisted} (not a listed key)</option> : null}
+          <optgroup label="Major">
+            {MAJOR_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {key}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Minor">
+            {MINOR_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {key}
+              </option>
+            ))}
+          </optgroup>
+        </select>
       </label>
       <label className="block text-sm font-medium">
         Beat
@@ -56,16 +74,6 @@ export function SongDetailsFields({
             <option key={beat} value={beat} />
           ))}
         </datalist>
-      </label>
-      <label className="block text-sm font-medium">
-        Tempo <span className="font-normal text-zinc-500">(BPM)</span>
-        <input
-          value={value.tempoBpm}
-          onChange={(e) => set({ tempoBpm: e.target.value })}
-          placeholder="96"
-          inputMode="numeric"
-          className={inputClass}
-        />
       </label>
       <label className="block text-sm font-medium">
         Capo <span className="font-normal text-zinc-500">(fret)</span>

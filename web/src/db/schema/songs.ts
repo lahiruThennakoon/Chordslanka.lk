@@ -16,7 +16,6 @@ export const songs = pgTable("songs", {
   keySignature: text("key_signature"),
   /** Time signature as written on a sheet: "4/4", "6/8". */
   beat: text("beat"),
-  tempoBpm: integer("tempo_bpm"),
   /** Fret the capo sits on; null or 0 means none. */
   capo: integer("capo"),
   createdAt: timestamp("created_at", { withTimezone: true })
