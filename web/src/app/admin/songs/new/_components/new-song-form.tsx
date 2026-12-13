@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ChordSheet } from "@/components/chord-sheet";
+import type { SongLine } from "@/lib/song-content";
 import { parseTypedChordSheet } from "@/lib/typed-chord-sheet";
+import { SongLinesEditor } from "../../_components/song-lines-editor";
 import { createTypedSongAction } from "../actions";
 
 const EXAMPLE = `CHORUS
@@ -20,7 +22,7 @@ const errorText: Record<string, string> = {
   unauthorized: "You are signed out. Sign in again and retry.",
   missing_title: "Enter a title.",
   missing_artist: "Enter an artist.",
-  empty_content: "Type or paste the chord sheet first.",
+  empty_content: "Add at least one line first.",
   invalid_content: "The sheet could not be read. Check it and retry.",
 };
 
@@ -34,11 +36,19 @@ export function NewSongForm() {
   const [contributorName, setContributorName] = useState("");
   const [keySignature, setKeySignature] = useState("");
   const [status, setStatus] = useState<"draft" | "published">("draft");
+  const [lines, setLines] = useState<SongLine[]>([{ lyric: "", chords: "" }]);
   const [sheet, setSheet] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const lines = useMemo(() => parseTypedChordSheet(sheet).lines, [sheet]);
+  const filled = lines.filter((l) => l.lyric.trim() || (l.chords?.trim() ?? ""));
+  const pasted = parseTypedChordSheet(sheet).lines;
+
+  function loadPastedSheet(mode: "replace" | "append") {
+    if (pasted.length === 0) return;
+    setLines(mode === "append" ? [...filled, ...pasted] : pasted);
+    setSheet("");
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -51,7 +61,7 @@ export function NewSongForm() {
         contributorName,
         keySignature,
         status,
-        sheet,
+        content: { version: 1, lines: filled },
       });
       if (result.ok) {
         router.push(`/admin/songs/${result.songId}`);
@@ -69,8 +79,9 @@ export function NewSongForm() {
       <div>
         <h1 className="text-2xl font-semibold">New song</h1>
         <p className="text-sm text-zinc-600">
-          Type or paste the chord sheet as text. Nothing is uploaded or scanned,
-          so the song is saved exactly as written.
+          Build the song line by line, or paste a whole sheet and adjust it.
+          Nothing is uploaded or scanned, so the song is saved exactly as
+          written.
         </p>
       </div>
 
@@ -112,36 +123,66 @@ export function NewSongForm() {
         </label>
       </div>
 
-      <label className="block text-sm font-medium">
-        Chord sheet
-        <span className="mt-1 block text-xs font-normal text-zinc-500">
-          Put each chord row on the line above its lyric, with each chord over
-          the syllable it falls on. Section names (INTRO, CHORUS, VERSE 1) and
-          bar rows go on their own lines. A line of three dashes (---) draws a
-          divider.
-        </span>
-        <textarea
-          value={sheet}
-          onChange={(e) => setSheet(e.target.value)}
-          placeholder={EXAMPLE}
-          rows={18}
-          spellCheck={false}
-          className={`${inputClass} whitespace-pre font-mono leading-relaxed`}
-        />
-      </label>
+      <div className="rounded-md border border-zinc-200 bg-white p-4">
+        <label className="block text-sm font-medium">
+          Paste a whole sheet <span className="font-normal text-zinc-500">(optional)</span>
+          <span className="mt-1 block text-xs font-normal text-zinc-500">
+            Each chord row on the line above its lyric. Section names (INTRO,
+            CHORUS, VERSE 1) and bar rows go on their own lines; a line of
+            three dashes (---) becomes a section break. Then load it into the
+            lines below to edit.
+          </span>
+          <textarea
+            value={sheet}
+            onChange={(e) => setSheet(e.target.value)}
+            placeholder={EXAMPLE}
+            rows={8}
+            spellCheck={false}
+            className={`${inputClass} whitespace-pre font-mono leading-relaxed`}
+          />
+        </label>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => loadPastedSheet("replace")}
+            disabled={pasted.length === 0}
+            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-50"
+          >
+            {filled.length > 0 ? "Replace lines with this sheet" : "Load into lines"}
+          </button>
+          {filled.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => loadPastedSheet("append")}
+              disabled={pasted.length === 0}
+              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-50"
+            >
+              Add after existing lines
+            </button>
+          ) : null}
+          {pasted.length > 0 ? (
+            <span className="text-xs text-zinc-500">
+              {pasted.length} {pasted.length === 1 ? "line" : "lines"} read
+            </span>
+          ) : null}
+        </div>
+      </div>
 
       <div className="rounded-md border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-medium">Preview</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          How the song page will render. Sinhala is not monospaced, so check
-          chord positions here, not in the box above.
+          Exactly how the song page will render. The boxes below keep chords on
+          a monospace grid for editing; Sinhala is not monospaced, so only this
+          preview shows the true positions.
         </p>
-        {lines.length > 0 ? (
+        {filled.length > 0 ? (
           <ChordSheet lines={lines} className="mt-4" />
         ) : (
-          <p className="mt-4 text-sm text-zinc-400">Nothing typed yet.</p>
+          <p className="mt-4 text-sm text-zinc-400">No lines yet.</p>
         )}
       </div>
+
+      <SongLinesEditor lines={lines} onChange={setLines} />
 
       <label className="block text-sm font-medium sm:max-w-xs">
         Status

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
-import { parseTypedChordSheet } from "@/lib/typed-chord-sheet";
+import type { SongContent } from "@/lib/song-content";
 import { createSong } from "@/server/services/create-song";
 
 export async function createTypedSongAction(input: {
@@ -12,7 +12,7 @@ export async function createTypedSongAction(input: {
   contributorName: string;
   keySignature: string;
   status: "draft" | "published";
-  sheet: string;
+  content: SongContent;
 }) {
   const session = await auth();
   if (!session?.user?.email) {
@@ -25,8 +25,8 @@ export async function createTypedSongAction(input: {
     contributorName: input.contributorName,
     keySignature: input.keySignature,
     status: input.status,
-    // Parsed again here so what is saved never depends on the browser.
-    content: parseTypedChordSheet(input.sheet),
+    // createSong checks the shape, so a malformed request saves nothing.
+    content: input.content,
   });
 
   if (result.ok) {
