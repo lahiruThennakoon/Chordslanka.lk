@@ -48,11 +48,17 @@ export function ChordSheet({
   lines,
   className,
   size = "compact",
+  fontSizePx,
+  columns = false,
 }: {
   lines: SongLine[];
   className?: string;
   /** "reading" is the public page; "compact" fits the admin preview. */
   size?: "compact" | "reading";
+  /** Reader-chosen text size; overrides the size preset. */
+  fontSizePx?: number;
+  /** Flow the sheet into two columns on wide screens. */
+  columns?: boolean;
 }) {
   const blocks = toBlocks(lines).filter(
     (block, i, all) =>
@@ -62,7 +68,14 @@ export function ChordSheet({
   const text = size === "reading" ? "text-[17px] sm:text-lg" : "text-sm";
 
   return (
-    <div className={`overflow-x-auto font-lyric leading-relaxed ${text} ${className ?? ""}`}>
+    <div
+      style={fontSizePx ? { fontSize: `${fontSizePx}px` } : undefined}
+      className={`overflow-x-auto font-lyric leading-relaxed ${text} ${
+        columns
+          ? "lg:columns-2 lg:gap-14 lg:[column-rule:1px_solid_#e4e4e7] print:columns-2 print:gap-10"
+          : ""
+      } ${className ?? ""}`}
+    >
       {blocks.map((block, i) => {
         const first = i === 0;
 
@@ -74,7 +87,7 @@ export function ChordSheet({
           return (
             <h3
               key={i}
-              className={`flex items-center gap-3 font-sans text-[0.7em] font-semibold uppercase tracking-[0.14em] text-zinc-500 ${
+              className={`flex break-after-avoid items-center gap-3 font-sans text-[0.7em] font-semibold uppercase tracking-[0.14em] text-zinc-500 ${
                 first ? "" : "mt-8"
               } mb-3`}
             >
@@ -89,7 +102,7 @@ export function ChordSheet({
           return (
             <div
               key={i}
-              className={`w-max min-w-full rounded-md bg-rose-50/70 px-3 py-2 text-[0.85em] ring-1 ring-rose-100 ${
+              className={`w-max min-w-full break-inside-avoid rounded-md bg-rose-50/70 px-3 py-2 text-[0.85em] ring-1 ring-rose-100 ${
                 first ? "" : "mt-3"
               }`}
             >
@@ -104,14 +117,14 @@ export function ChordSheet({
 
         if (!block.chords) {
           return (
-            <p key={i} className={`whitespace-pre-wrap text-zinc-900 ${first ? "" : "mt-3"}`}>
+            <p key={i} className={`break-inside-avoid whitespace-pre-wrap text-zinc-900 ${first ? "" : "mt-3"}`}>
               {block.lyric}
             </p>
           );
         }
 
         return (
-          <div key={i} className={`flex w-max min-w-full ${first ? "" : "mt-3"}`}>
+          <div key={i} className={`flex w-max min-w-full break-inside-avoid ${first ? "" : "mt-3"}`}>
             {alignChordsToLyric(block.chords, block.lyric).map((segment, j) => (
               <span key={j} className="flex flex-col">
                 <span

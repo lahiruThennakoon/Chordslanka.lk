@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { ChordSheet } from "@/components/chord-sheet";
-import { listChords } from "@/lib/chord-token";
+import { SongSheet } from "@/components/song-sheet";
 import type { SongLine } from "@/lib/song-content";
 
 export type SongViewProps = {
@@ -19,11 +18,9 @@ export function SongView({
   contributorName,
   lines,
 }: SongViewProps) {
-  const chords = listChords(lines.map((line) => line.chords ?? ""));
-
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-zinc-50 text-zinc-900">
-      <header className="border-b border-zinc-200 bg-white px-4 py-3">
+    <div className="flex min-h-full flex-1 flex-col bg-zinc-50 text-zinc-900 print:bg-white">
+      <header className="border-b border-zinc-200 bg-white px-4 py-3 print:hidden">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
           <Link href="/" className="font-semibold tracking-tight">
             Chordslanka
@@ -44,45 +41,13 @@ export function SongView({
           </p>
         </div>
 
-        {keySignature || chords.length > 0 ? (
-          <dl className="mt-6 flex flex-wrap items-start gap-x-8 gap-y-4 text-sm">
-            {keySignature ? (
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                  Key
-                </dt>
-                <dd className="mt-1.5 font-semibold text-zinc-900">
-                  {keySignature}
-                </dd>
-              </div>
-            ) : null}
-            {chords.length > 0 ? (
-              <div className="min-w-0 flex-1">
-                <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                  Chords in this song
-                </dt>
-                <dd className="mt-1.5 flex flex-wrap gap-1.5">
-                  {chords.map((chord) => (
-                    <span
-                      key={chord}
-                      className="rounded-md bg-white px-2 py-0.5 font-mono text-[13px] font-semibold text-rose-700 ring-1 ring-zinc-200"
-                    >
-                      {chord}
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : null}
-
-        <article className="mt-8 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
-          {lines.length === 0 ? (
-            <p className="text-sm text-zinc-500">Chord sheet coming soon.</p>
-          ) : (
-            <ChordSheet lines={lines} size="reading" />
-          )}
-        </article>
+        {lines.length === 0 ? (
+          <p className="mt-8 rounded-xl border border-zinc-200 bg-white p-8 text-sm text-zinc-500">
+            Chord sheet coming soon.
+          </p>
+        ) : (
+          <SongSheet lines={lines} keySignature={keySignature} />
+        )}
 
         {contributorName ? (
           <p className="mt-6 text-sm text-zinc-500">
