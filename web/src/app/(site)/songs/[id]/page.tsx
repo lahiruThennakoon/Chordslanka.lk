@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { SongView } from "@/components/song-view";
 import { parseSongContent } from "@/lib/song-content";
 import {
-  getSongArtistId,
+  getSongArtist,
   listMoreByArtist,
   listSimilarSongs,
 } from "@/server/queries/catalog";
@@ -46,7 +46,8 @@ export default async function PublicSongPage({ params }: PageProps) {
 
   const db = getDb();
   const content = parseSongContent(song.contentJson);
-  const artistId = await getSongArtistId(db, song.id);
+  const artist = await getSongArtist(db, song.id);
+  const artistId = artist?.id ?? null;
   const [moreByArtist, similar] = await Promise.all([
     artistId ? listMoreByArtist(db, artistId, song.id) : [],
     listSimilarSongs(db, song.id, song.chords),
@@ -78,6 +79,7 @@ export default async function PublicSongPage({ params }: PageProps) {
         title={song.title}
         artistName={song.artistDisplayName}
         artistId={artistId}
+        artistPhotoUrl={artist?.photoUrl ?? null}
         keySignature={song.keySignature}
         beat={song.beat}
         capo={song.capo}

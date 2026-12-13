@@ -84,7 +84,7 @@ export async function listSongsByLetter(db: Db, letter: string, limit = 500): Pr
     .limit(limit);
 }
 
-export type ArtistSummary = { id: string; name: string; songs: number };
+export type ArtistSummary = { id: string; name: string; songs: number; photoUrl: string | null };
 
 /** Artists with at least one published song, counted live so the number is never stale. */
 export async function listArtists(db: Db): Promise<ArtistSummary[]> {
@@ -93,6 +93,7 @@ export async function listArtists(db: Db): Promise<ArtistSummary[]> {
       id: persons.id,
       name: persons.displayName,
       songs: sql<number>`count(${songs.id})::int`,
+      photoUrl: persons.photoUrl,
     })
     .from(persons)
     .innerJoin(songPersons, eq(songPersons.personId, persons.id))
@@ -106,7 +107,7 @@ export async function listTopArtists(db: Db, options: { days?: number; limit?: n
   const days = options.days ?? 7;
   const limit = options.limit ?? 8;
   const result = await db.execute(sql`
-    select p.id, p.display_name as name, count(distinct s.id)::int as songs
+    select p.id, p.display_name as name, count(distinct s.id)::int as songs, p.photo_url as "photoUrl"
     from persons p
     join song_persons sp on sp.person_id = p.id
     join songs s on s.id = sp.song_id and s.status = 'published'
@@ -119,10 +120,24 @@ export async function listTopArtists(db: Db, options: { days?: number; limit?: n
   return rowsOf<ArtistSummary>(result);
 }
 
-export async function getArtist(db: Db, artistId: string): Promise<{ id: string; name: string } | null> {
+export type ArtistProfile = {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  photoCredit: string | null;
+  photoSourceUrl: string | null;
+};
+
+export async function getArtist(db: Db, artistId: string): Promise<ArtistProfile | null> {
   if (!/^[0-9a-f-]{36}$/i.test(artistId)) return null;
   const rows = await db
-    .select({ id: persons.id, name: persons.displayName })
+    .select({
+      id: persons.id,
+      name: persons.displayName,
+      photoUrl: persons.photoUrl,
+      photoCredit: persons.photoCredit,
+      photoSourceUrl: persons.photoSourceUrl,
+    })
     .from(persons)
     .where(and(eq(persons.id, artistId), eq(persons.role, "artist")))
     .limit(1);
@@ -139,13 +154,14 @@ export async function listSongsByArtist(db: Db, artistId: string): Promise<Ranke
 }
 
 /** The artist page a song's byline links to. */
-export async function getSongArtistId(db: Db, songId: string): Promise<string | null> {
+export async function getSongArtist(db: Db, songId: string): Promise<{ id: string; photoUrl: string | null } | null> {
   const rows = await db
-    .select({ personId: songPersons.personId })
+    .select({ id: persons.id, photoUrl: persons.photoUrl })
     .from(songPersons)
+    .innerJoin(persons, eq(persons.id, songPersons.personId))
     .where(and(eq(songPersons.songId, songId), eq(songPersons.role, "artist")))
     .limit(1);
-  return rows[0]?.personId ?? null;
+  return rows[0] ?? null;
 }
 
 export async function listMoreByArtist(db: Db, artistId: string, excludeSongId: string, limit = 6): Promise<SongCard[]> {

@@ -1,4 +1,4 @@
-export type ArtistEntry = { id: string; name: string; songs: number };
+export type ArtistEntry = { id: string; name: string; songs: number; photoUrl?: string | null };
 
 const fold = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
 

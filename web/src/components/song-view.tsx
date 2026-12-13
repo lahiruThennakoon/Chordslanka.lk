@@ -14,6 +14,7 @@ export type SongViewProps = {
   title: string;
   artistName: string | null;
   artistId: string | null;
+  artistPhotoUrl?: string | null;
   keySignature: string | null;
   beat?: string | null;
   capo?: number | null;
@@ -29,6 +30,7 @@ export function SongView({
   title,
   artistName,
   artistId,
+  artistPhotoUrl,
   keySignature,
   beat,
   capo,
@@ -76,7 +78,7 @@ export function SongView({
                     className="flex items-center gap-2 hover:text-rose-700"
                   >
                     <span className="print:hidden">
-                      <Avatar name={artistName} size="sm" />
+                      <Avatar name={artistName} photoUrl={artistPhotoUrl} size="sm" />
                     </span>
                     {artistName}
                   </Link>

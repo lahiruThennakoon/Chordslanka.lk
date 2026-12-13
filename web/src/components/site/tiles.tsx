@@ -40,8 +40,35 @@ const AVATAR_SIZES = {
   xl: "h-24 w-24 text-3xl",
 };
 
-/** Initials on the person's own colour; stands in for a photo we do not have. */
-export function Avatar({ name, size = "md" }: { name: string; size?: keyof typeof AVATAR_SIZES }) {
+/** Small avatars ask Wikimedia for a small file; the stored address is the 330px one. */
+function photoAt(url: string, size: keyof typeof AVATAR_SIZES): string {
+  return size === "sm" || size === "md" ? url.replace("/330px-", "/120px-") : url;
+}
+
+/** The person's photo, or their initials on their own colour when we have none. */
+export function Avatar({
+  name,
+  photoUrl,
+  size = "md",
+}: {
+  name: string;
+  photoUrl?: string | null;
+  size?: keyof typeof AVATAR_SIZES;
+}) {
+  if (photoUrl) {
+    return (
+      // A remote, already-sized thumbnail: nothing for the image optimiser to do.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photoAt(photoUrl, size)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        className={`shrink-0 rounded-full bg-zinc-100 object-cover object-top ${AVATAR_SIZES[size]}`}
+      />
+    );
+  }
   return (
     <span
       aria-hidden

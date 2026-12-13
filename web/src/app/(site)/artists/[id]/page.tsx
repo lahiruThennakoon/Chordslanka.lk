@@ -38,7 +38,7 @@ export default async function ArtistPage({ params }: PageProps) {
   return (
     <>
       <div className="mb-10 flex flex-wrap items-center gap-5 rounded-3xl border border-zinc-200 bg-white p-6 sm:gap-7 sm:p-8">
-        <Avatar name={artist.name} size="xl" />
+        <Avatar name={artist.name} photoUrl={artist.photoUrl} size="xl" />
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-700">
             <Link href="/artists" className="hover:underline">
@@ -52,6 +52,19 @@ export default async function ArtistPage({ params }: PageProps) {
             {songs.length} {songs.length === 1 ? "song" : "songs"} with chords
             {plays > 0 ? ` · ${plays.toLocaleString("en")} ${plays === 1 ? "play" : "plays"}` : ""}
           </p>
+          {artist.photoUrl && artist.photoCredit ? (
+            <p className="mt-2 text-xs text-zinc-500">
+              Photo:{" "}
+              {artist.photoSourceUrl ? (
+                <a href={artist.photoSourceUrl} rel="noopener noreferrer" target="_blank" className="underline">
+                  {artist.photoCredit}
+                </a>
+              ) : (
+                artist.photoCredit
+              )}
+              , via Wikimedia Commons
+            </p>
+          ) : null}
         </div>
       </div>
       {songs.length === 0 ? (

@@ -87,7 +87,7 @@ export function SongRows<T extends SongCard>({
   );
 }
 
-type ArtistItem = { id: string; name: string; songs: number };
+type ArtistItem = { id: string; name: string; songs: number; photoUrl?: string | null };
 
 const songCount = (count: number) => `${count} ${count === 1 ? "song" : "songs"}`;
 
@@ -101,7 +101,7 @@ export function ArtistChips({ artists }: { artists: ArtistItem[] }) {
             href={`/artists/${artist.id}`}
             className="group flex items-center gap-2.5 rounded-full border border-zinc-200 bg-white py-1.5 pl-1.5 pr-4 transition hover:border-rose-300 hover:shadow-sm"
           >
-            <Avatar name={artist.name} size="sm" />
+            <Avatar name={artist.name} photoUrl={artist.photoUrl} size="sm" />
             <span className="font-lyric text-sm font-medium group-hover:text-rose-700">
               {artist.name}
             </span>
@@ -123,7 +123,7 @@ export function ArtistCards({ artists }: { artists: ArtistItem[] }) {
             href={`/artists/${artist.id}`}
             className="group flex items-center gap-3.5 rounded-2xl border border-zinc-200 bg-white p-3 transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-zinc-900/5"
           >
-            <Avatar name={artist.name} />
+            <Avatar name={artist.name} photoUrl={artist.photoUrl} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-lyric font-semibold group-hover:text-rose-700">
                 {artist.name}
