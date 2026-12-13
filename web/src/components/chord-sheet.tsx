@@ -105,11 +105,16 @@ export function ChordSheet({
             const barsAcross = Math.max(...barLines.map((bars) => bars.length));
             // A bar is as wide as the longest one needs, not a share of the page.
             const longest = Math.max(...barLines.flat().map((bar) => bar.length));
-            const barWidth = `${Math.max(5, longest + 3)}ch`;
+            const barChars = Math.max(5, longest + 3);
+            const barWidth = `${barChars}ch`;
+            // Short lines sit two to a row where the screen has room: half the height.
+            const paired = barLines.length > 1 && barsAcross * barChars * 2 <= 64;
             return (
               <div
                 key={i}
-                className={`break-inside-avoid space-y-1 text-[0.95em] ${first ? "" : "mt-2"}`}
+                className={`grid w-fit max-w-full break-inside-avoid gap-x-5 gap-y-1 text-[0.95em] ${
+                  paired ? "sm:grid-cols-[repeat(2,max-content)]" : ""
+                } ${first ? "" : "mt-2"}`}
               >
                 {barLines.map((bars, j) => (
                   <div
