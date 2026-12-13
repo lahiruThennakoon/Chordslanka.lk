@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -13,6 +15,16 @@
   --font-lyric: var(--font-noto-sinhala), var(--font-geist-sans), sans-serif;
 }
 
+@theme {
+  /* The hero and other always-dark surfaces, in either theme. */
+  --color-ink: #0e0c12;
+  --color-onink: #fafafa;
+  /* Filled buttons. Kept apart from rose text so each can change with the theme. */
+  --color-accent: #be123c;
+  --color-accent-strong: #9f1239;
+  --color-onaccent: #ffffff;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
@@ -24,4 +36,73 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/*
+ * Dark theme for the public site. The neutral and rose scales are turned
+ * round inside the site frame, so every existing class follows without a
+ * dark: twin. Staff pages sit outside the frame and stay light. Paper is
+ * always printed light.
+ */
+@media not print {
+  .dark .site-theme {
+    color-scheme: dark;
+    --color-white: #17171b;
+    --color-zinc-50: #0b0b0e;
+    --color-zinc-100: #232329;
+    --color-zinc-200: #2c2c33;
+    --color-zinc-300: #3f3f47;
+    --color-zinc-400: #6b6b76;
+    --color-zinc-500: #9d9da8;
+    --color-zinc-600: #b9b9c3;
+    --color-zinc-700: #d2d2d9;
+    --color-zinc-800: #e4e4e8;
+    --color-zinc-900: #f4f4f6;
+    --color-zinc-950: #fafafa;
+    --color-rose-50: #2a1119;
+    --color-rose-100: #3a1522;
+    --color-rose-200: #5a1c2e;
+    --color-rose-300: #8c2a44;
+    --color-rose-600: #fb7185;
+    --color-rose-700: #fb7185;
+    --color-rose-800: #fda4af;
+    --color-emerald-50: #072a1e;
+    --color-emerald-200: #14532d;
+    --color-emerald-800: #a7f3d0;
+    --color-emerald-900: #bbf7d0;
+    --color-red-600: #f87171;
+    --color-accent: #e11d48;
+    --color-accent-strong: #f43f5e;
+  }
+}
+
+/* A soft colour block from a hue set on the element: key tiles, tags. */
+.tint {
+  background-color: hsl(var(--tint-h) 85% 94%);
+  color: hsl(var(--tint-h) 65% 30%);
+}
+
+/* A bold one, for avatars; reads the same on light and dark. */
+.tint-solid {
+  background-image: linear-gradient(
+    135deg,
+    hsl(var(--tint-h) 70% 52%),
+    hsl(calc(var(--tint-h) + 35) 70% 40%)
+  );
+  color: #fff;
+}
+
+@media not print {
+  .dark .site-theme .tint {
+    background-color: hsl(var(--tint-h) 45% 17%);
+    color: hsl(var(--tint-h) 90% 80%);
+  }
+}
+
+/* The dark band at the top of the home page. */
+.hero-glow {
+  background:
+    radial-gradient(52rem 26rem at 88% -8%, rgb(225 29 72 / 0.42), transparent 62%),
+    radial-gradient(36rem 22rem at -6% 112%, rgb(245 158 11 / 0.14), transparent 60%),
+    var(--color-ink);
 }

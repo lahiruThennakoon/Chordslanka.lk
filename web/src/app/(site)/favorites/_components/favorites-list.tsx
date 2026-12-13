@@ -8,7 +8,7 @@ export function FavoritesList() {
 
   if (favorites.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-zinc-300 bg-white px-4 py-10 text-center text-sm text-zinc-500">
+      <p className="rounded-2xl border border-dashed border-zinc-300 bg-white px-4 py-12 text-center text-sm text-zinc-500">
         Nothing saved yet. Open a song and press Save to keep it here.{" "}
         <Link href="/top" className="font-medium text-rose-700 underline">
           See what others are playing
@@ -19,7 +19,7 @@ export function FavoritesList() {
   }
 
   return (
-    <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+    <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
       {favorites.map((song) => (
         <li key={song.id} className="flex items-center gap-3 px-4 py-2.5">
           <Link href={`/songs/${song.id}`} className="group min-w-0 flex-1">

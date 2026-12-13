@@ -10,9 +10,15 @@ import {
   type ParsedChord,
 } from "@/lib/chord-shapes";
 
-const ROSE = "#be123c";
-const INK = "#27272a";
-const GRID = "#a1a1aa";
+// Theme colours, so the diagrams follow light and dark.
+const ROSE = "var(--color-rose-700)";
+const INK = "var(--color-zinc-800)";
+const GRID = "var(--color-zinc-400)";
+// A keyboard keeps its own colours whatever the theme.
+const KEY_WHITE = "#fafafa";
+const KEY_BLACK = "#27272a";
+const KEY_EDGE = "#a1a1aa";
+const KEY_DOT = "#be123c";
 
 const STRING_GAP = 12;
 const FRET_GAP = 18;
@@ -130,9 +136,9 @@ function KeyboardDiagram({ chord }: { chord: ParsedChord }) {
           const left = 1 + (octave * 7 + index) * KEY_WIDTH;
           return (
             <g key={`white-${octave}-${pitch}`}>
-              <rect x={left} y={1} width={KEY_WIDTH} height={KEY_HEIGHT} fill="#fff" stroke={GRID} strokeWidth={1} />
+              <rect x={left} y={1} width={KEY_WIDTH} height={KEY_HEIGHT} fill={KEY_WHITE} stroke={KEY_EDGE} strokeWidth={1} />
               {lit.has(octave * 12 + pitch) ? (
-                <circle cx={left + KEY_WIDTH / 2} cy={KEY_HEIGHT - 8} r={3.2} fill={ROSE} />
+                <circle cx={left + KEY_WIDTH / 2} cy={KEY_HEIGHT - 8} r={3.2} fill={KEY_DOT} />
               ) : null}
             </g>
           );
@@ -143,7 +149,7 @@ function KeyboardDiagram({ chord }: { chord: ParsedChord }) {
           const left = 1 + (octave * 7 + after + 1) * KEY_WIDTH - 3;
           return (
             <g key={`black-${octave}-${pitch}`}>
-              <rect x={left} y={1} width={6} height={33} fill={INK} />
+              <rect x={left} y={1} width={6} height={33} fill={KEY_BLACK} />
               {lit.has(octave * 12 + pitch) ? (
                 <circle cx={left + 3} cy={26} r={2.6} fill="#fda4af" />
               ) : null}
@@ -183,7 +189,7 @@ export function ChordDiagrams({ chords }: { chords: string[] }) {
               aria-pressed={instrument === option.value}
               className={
                 instrument === option.value
-                  ? "rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-white"
+                  ? "rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-zinc-50"
                   : "rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
               }
             >

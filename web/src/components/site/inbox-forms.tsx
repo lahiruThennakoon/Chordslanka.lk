@@ -10,10 +10,10 @@ import {
 const IDLE: InboxFormState = { status: "idle" };
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-100";
+  "mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 outline-none focus:border-rose-600 focus:ring-4 focus:ring-rose-100";
 const labelClass = "block text-sm font-medium text-zinc-800";
 const submitClass =
-  "rounded-lg bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-60";
+  "rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-onaccent hover:bg-accent-strong disabled:opacity-60";
 
 /** Hidden from people and screen readers; only a bot fills it in. */
 function Trap() {

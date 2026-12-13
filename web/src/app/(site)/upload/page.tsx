@@ -15,10 +15,11 @@ export default function UploadPage() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeading
+        eyebrow="Take part"
         title="Add a song"
         lead="Share a chord sheet for review. No account needed — your name goes on the song as contributor."
       />
-      <div className="rounded-xl border border-zinc-200 bg-white p-6">
+      <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8">
         <UploadForm turnstileEnabled={turnstileEnabled} turnstileSiteKey={siteKey} />
       </div>
     </div>

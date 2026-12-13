@@ -3,6 +3,7 @@ import { ReportSongForm } from "@/components/site/inbox-forms";
 import { SectionHeading } from "@/components/site/site-shell";
 import { SongActions, ViewPing } from "@/components/site/song-actions";
 import { SongGrid } from "@/components/site/song-list";
+import { Avatar, KeyBadge } from "@/components/site/tiles";
 import { SongSheet } from "@/components/song-sheet";
 import type { SongLine } from "@/lib/song-content";
 import type { SongCard } from "@/server/queries/catalog";
@@ -39,20 +40,44 @@ export function SongView({
     <>
       <ViewPing songId={id} />
       <div className="mx-auto w-full max-w-3xl">
+        <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-zinc-500 print:hidden">
+          <Link href="/songs" className="hover:text-rose-700">
+            Songs
+          </Link>
+          {artistName && artistId ? (
+            <>
+              <span aria-hidden>/</span>
+              <Link href={`/artists/${artistId}`} className="font-lyric hover:text-rose-700">
+                {artistName}
+              </Link>
+            </>
+          ) : null}
+        </nav>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 border-l-4 border-rose-600 pl-4">
-            <h1 className="font-lyric text-3xl font-semibold tracking-tight sm:text-4xl">
-              {title}
-            </h1>
-            <p className="mt-2 font-lyric text-lg text-zinc-600">
-              {artistName && artistId ? (
-                <Link href={`/artists/${artistId}`} className="hover:text-rose-700 hover:underline">
-                  {artistName}
-                </Link>
-              ) : (
-                (artistName ?? "Unknown artist")
-              )}
-            </p>
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="print:hidden">
+              <KeyBadge keySignature={keySignature} size="lg" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-lyric text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+                {title}
+              </h1>
+              <p className="mt-2 flex items-center gap-2 font-lyric text-lg text-zinc-600">
+                {artistName && artistId ? (
+                  <Link
+                    href={`/artists/${artistId}`}
+                    className="flex items-center gap-2 hover:text-rose-700"
+                  >
+                    <span className="print:hidden">
+                      <Avatar name={artistName} size="sm" />
+                    </span>
+                    {artistName}
+                  </Link>
+                ) : (
+                  (artistName ?? "Unknown artist")
+                )}
+              </p>
+            </div>
           </div>
           <SongActions song={{ id, title, artist: artistName }} />
         </div>

@@ -21,7 +21,8 @@ export default async function SearchPage({ searchParams }: PageProps) {
   return (
     <>
       <PageHeading
-        title={q.length >= 2 ? `Results for “${q}”` : "Search"}
+        eyebrow="Search"
+        title={q.length >= 2 ? `Results for “${q}”` : "Find a song"}
         lead="Search by song title, artist, or any line you remember from the lyrics."
       />
 
@@ -36,11 +37,11 @@ export default async function SearchPage({ searchParams }: PageProps) {
           defaultValue={q}
           minLength={2}
           placeholder="Song, artist or a line of the lyrics"
-          className="h-11 w-full rounded-lg border border-zinc-300 bg-white px-4 outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-100"
+          className="h-12 w-full rounded-full border border-zinc-300 bg-white px-5 outline-none focus:border-rose-600 focus:ring-4 focus:ring-rose-100"
         />
         <button
           type="submit"
-          className="h-11 rounded-lg bg-rose-700 px-5 font-semibold text-white hover:bg-rose-800"
+          className="h-12 shrink-0 rounded-full bg-accent px-6 font-semibold text-onaccent hover:bg-accent-strong"
         >
           Search
         </button>

@@ -28,6 +28,7 @@ export default async function SongsPage({ searchParams }: PageProps) {
   return (
     <>
       <PageHeading
+        eyebrow="Browse"
         title="All songs"
         lead={`${total} ${total === 1 ? "song" : "songs"}, by title.`}
       />

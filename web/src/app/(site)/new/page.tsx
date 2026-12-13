@@ -15,7 +15,7 @@ export default async function NewPage() {
   const songs = await listRecentSongs(getDb(), 50);
   return (
     <>
-      <PageHeading title="Recently added" lead="The latest 50 sheets, newest first." />
+      <PageHeading eyebrow="Fresh" title="Recently added" lead="The latest 50 sheets, newest first." />
       {songs.length === 0 ? <EmptyState>No songs yet.</EmptyState> : <SongRows songs={songs} />}
     </>
   );

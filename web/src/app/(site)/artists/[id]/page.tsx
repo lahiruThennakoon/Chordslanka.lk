@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
-import { EmptyState, PageHeading, SectionHeading } from "@/components/site/site-shell";
+import { EmptyState, SectionHeading } from "@/components/site/site-shell";
+import { Avatar } from "@/components/site/tiles";
 import { SongGrid, SongRows } from "@/components/site/song-list";
 import { getArtist, listSongsByArtist } from "@/server/queries/catalog";
 
@@ -28,6 +29,7 @@ export default async function ArtistPage({ params }: PageProps) {
   if (!artist) notFound();
 
   const songs = await listSongsByArtist(db, artist.id);
+  const plays = songs.reduce((sum, song) => sum + song.views, 0);
   const popular = songs
     .filter((song) => song.views > 0)
     .sort((a, b) => b.views - a.views)
@@ -35,16 +37,23 @@ export default async function ArtistPage({ params }: PageProps) {
 
   return (
     <>
-      <p className="mb-3 text-sm text-zinc-500">
-        <Link href="/artists" className="hover:text-rose-700">
-          Artists
-        </Link>{" "}
-        <span aria-hidden>/</span> {artist.name}
-      </p>
-      <PageHeading
-        title={artist.name}
-        lead={`${songs.length} ${songs.length === 1 ? "song" : "songs"} with chords.`}
-      />
+      <div className="mb-10 flex flex-wrap items-center gap-5 rounded-3xl border border-zinc-200 bg-white p-6 sm:gap-7 sm:p-8">
+        <Avatar name={artist.name} size="xl" />
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-700">
+            <Link href="/artists" className="hover:underline">
+              Artists
+            </Link>
+          </p>
+          <h1 className="mt-1.5 font-lyric text-3xl font-semibold tracking-tight sm:text-4xl">
+            {artist.name}
+          </h1>
+          <p className="mt-2 text-zinc-600">
+            {songs.length} {songs.length === 1 ? "song" : "songs"} with chords
+            {plays > 0 ? ` · ${plays.toLocaleString("en")} ${plays === 1 ? "play" : "plays"}` : ""}
+          </p>
+        </div>
+      </div>
       {songs.length === 0 ? (
         <EmptyState>No published songs for this artist yet.</EmptyState>
       ) : (

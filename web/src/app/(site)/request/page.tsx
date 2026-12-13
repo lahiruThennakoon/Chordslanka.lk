@@ -17,10 +17,11 @@ export default async function RequestPage({ searchParams }: PageProps) {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeading
+        eyebrow="Take part"
         title="Request a song"
         lead="Tell us which song you want the chords for. No account needed."
       />
-      <div className="rounded-xl border border-zinc-200 bg-white p-6">
+      <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8">
         <RequestSongForm title={title?.slice(0, 200)} artistName={artist?.slice(0, 200)} />
       </div>
       <p className="mt-6 text-sm text-zinc-600">

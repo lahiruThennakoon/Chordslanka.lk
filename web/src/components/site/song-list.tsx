@@ -1,20 +1,12 @@
 import Link from "next/link";
 import type { SongCard } from "@/server/queries/catalog";
+import { Avatar, KeyBadge } from "./tiles";
 
-function Tags({ song }: { song: SongCard }) {
-  if (!song.keySignature && !song.beat) return null;
+function BeatTag({ beat }: { beat: string | null }) {
+  if (!beat) return null;
   return (
-    <span className="flex shrink-0 gap-1.5">
-      {song.keySignature ? (
-        <span className="rounded bg-rose-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-700">
-          {song.keySignature.replace(/ Major$/, "").replace(/ Minor$/, "m")}
-        </span>
-      ) : null}
-      {song.beat ? (
-        <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600">
-          {song.beat}
-        </span>
-      ) : null}
+    <span className="shrink-0 rounded-md border border-zinc-200 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600">
+      {beat}
     </span>
   );
 }
@@ -22,22 +14,23 @@ function Tags({ song }: { song: SongCard }) {
 /** Songs as cards, for a handful worth looking at. */
 export function SongGrid({ songs }: { songs: SongCard[] }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {songs.map((song) => (
         <li key={song.id}>
           <Link
             href={`/songs/${song.id}`}
-            className="group flex h-full flex-col rounded-xl border border-zinc-200 bg-white px-4 py-3 transition hover:border-rose-300 hover:shadow-sm"
+            className="group flex h-full items-center gap-3.5 rounded-2xl border border-zinc-200 bg-white p-3.5 transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-zinc-900/5"
           >
-            <span className="font-lyric font-semibold leading-snug group-hover:text-rose-700">
-              {song.title}
-            </span>
-            <span className="mt-0.5 flex items-center justify-between gap-3 text-sm text-zinc-600">
-              <span className="truncate font-lyric">
+            <KeyBadge keySignature={song.keySignature} size="lg" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-lyric font-semibold leading-snug group-hover:text-rose-700">
+                {song.title}
+              </span>
+              <span className="mt-0.5 block truncate font-lyric text-sm text-zinc-600">
                 {song.artistDisplayName ?? "Unknown artist"}
               </span>
-              <Tags song={song} />
             </span>
+            <BeatTag beat={song.beat} />
           </Link>
         </li>
       ))}
@@ -57,18 +50,23 @@ export function SongRows<T extends SongCard>({
   detail?: (song: T) => React.ReactNode;
 }) {
   return (
-    <ol className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+    <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
       {songs.map((song, index) => (
         <li key={song.id}>
           <Link
             href={`/songs/${song.id}`}
-            className="group flex items-center gap-4 px-4 py-2.5 hover:bg-rose-50/50"
+            className="group flex items-center gap-3.5 px-3.5 py-2.5 hover:bg-zinc-50"
           >
             {ranked ? (
-              <span className="w-6 shrink-0 text-right font-mono text-sm font-semibold tabular-nums text-zinc-400">
+              <span
+                className={`w-6 shrink-0 text-center font-mono text-sm font-bold tabular-nums ${
+                  index < 3 ? "text-rose-700" : "text-zinc-400"
+                }`}
+              >
                 {index + 1}
               </span>
             ) : null}
+            <KeyBadge keySignature={song.keySignature} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-lyric font-medium group-hover:text-rose-700">
                 {song.title}
@@ -78,7 +76,10 @@ export function SongRows<T extends SongCard>({
               </span>
               {detail ? detail(song) : null}
             </span>
-            <Tags song={song} />
+            <BeatTag beat={song.beat} />
+            <span aria-hidden className="text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-rose-700">
+              ›
+            </span>
           </Link>
         </li>
       ))}
@@ -86,22 +87,48 @@ export function SongRows<T extends SongCard>({
   );
 }
 
-export function ArtistChips({
-  artists,
-}: {
-  artists: { id: string; name: string; songs: number }[];
-}) {
+type ArtistItem = { id: string; name: string; songs: number };
+
+const songCount = (count: number) => `${count} ${count === 1 ? "song" : "songs"}`;
+
+/** Artists as a row of faces, for the home page and search results. */
+export function ArtistChips({ artists }: { artists: ArtistItem[] }) {
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul className="flex flex-wrap gap-2.5">
       {artists.map((artist) => (
         <li key={artist.id}>
           <Link
             href={`/artists/${artist.id}`}
-            className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pl-3.5 pr-2 text-sm hover:border-rose-300 hover:text-rose-700"
+            className="group flex items-center gap-2.5 rounded-full border border-zinc-200 bg-white py-1.5 pl-1.5 pr-4 transition hover:border-rose-300 hover:shadow-sm"
           >
-            <span className="font-lyric font-medium">{artist.name}</span>
-            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs tabular-nums text-zinc-600">
-              {artist.songs}
+            <Avatar name={artist.name} size="sm" />
+            <span className="font-lyric text-sm font-medium group-hover:text-rose-700">
+              {artist.name}
+            </span>
+            <span className="text-xs tabular-nums text-zinc-500">{artist.songs}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Artists as cards, for the artist index. */
+export function ArtistCards({ artists }: { artists: ArtistItem[] }) {
+  return (
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {artists.map((artist) => (
+        <li key={artist.id}>
+          <Link
+            href={`/artists/${artist.id}`}
+            className="group flex items-center gap-3.5 rounded-2xl border border-zinc-200 bg-white p-3 transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-zinc-900/5"
+          >
+            <Avatar name={artist.name} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-lyric font-semibold group-hover:text-rose-700">
+                {artist.name}
+              </span>
+              <span className="block text-sm text-zinc-600">{songCount(artist.songs)}</span>
             </span>
           </Link>
         </li>
@@ -124,11 +151,11 @@ export function LetterStrip({
   current?: string;
 }) {
   return (
-    <nav aria-label="By first letter" className="flex flex-wrap gap-1">
+    <nav aria-label="By first letter" className="flex flex-wrap gap-1.5">
       {letters.map((letter) => {
         const total = counts[letter] ?? 0;
         const base =
-          "flex h-9 min-w-9 items-center justify-center rounded-md px-2 font-mono text-sm font-semibold";
+          "flex h-10 min-w-10 items-center justify-center rounded-lg px-2 font-mono text-sm font-semibold";
         if (total === 0) {
           return (
             <span key={letter} className={`${base} text-zinc-300`}>
@@ -144,7 +171,7 @@ export function LetterStrip({
             title={`${total} under ${letter}`}
             className={`${base} ${
               current === letter
-                ? "bg-rose-700 text-white"
+                ? "bg-accent text-onaccent shadow-sm"
                 : "border border-zinc-200 bg-white text-zinc-800 hover:border-rose-300 hover:text-rose-700"
             }`}
           >

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getDb } from "@/db";
 import { EmptyState, PageHeading } from "@/components/site/site-shell";
-import { LetterStrip } from "@/components/site/song-list";
+import { ArtistCards, LetterStrip } from "@/components/site/song-list";
 import { LETTERS, listArtists } from "@/server/queries/catalog";
 
 export const instant = false;
@@ -31,6 +30,7 @@ export default async function ArtistsPage() {
   return (
     <>
       <PageHeading
+        eyebrow="Browse"
         title="Artists"
         lead={`${artists.length} ${artists.length === 1 ? "artist" : "artists"} with songs on the site.`}
       />
@@ -39,30 +39,14 @@ export default async function ArtistsPage() {
       ) : (
         <>
           <LetterStrip letters={LETTERS} counts={counts} hrefPrefix="#letter-" />
-          <div className="mt-8 space-y-8">
+          <div className="mt-10 space-y-10">
             {LETTERS.filter((letter) => groups.has(letter)).map((letter) => (
               <section key={letter} id={anchor(letter)} className="scroll-mt-6">
-                <h2 className="mb-3 flex items-center gap-3 font-mono text-sm font-bold text-rose-700">
+                <h2 className="mb-4 flex items-center gap-4 font-mono text-2xl font-bold text-rose-700">
                   {letter}
                   <span aria-hidden className="h-px flex-1 bg-zinc-200" />
                 </h2>
-                <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-                  {groups.get(letter)!.map((artist) => (
-                    <li key={artist.id}>
-                      <Link
-                        href={`/artists/${artist.id}`}
-                        className="group flex items-baseline justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-white"
-                      >
-                        <span className="truncate font-lyric font-medium group-hover:text-rose-700">
-                          {artist.name}
-                        </span>
-                        <span className="shrink-0 text-xs tabular-nums text-zinc-500">
-                          {artist.songs} {artist.songs === 1 ? "song" : "songs"}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <ArtistCards artists={groups.get(letter)!} />
               </section>
             ))}
           </div>

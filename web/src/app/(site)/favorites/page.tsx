@@ -8,6 +8,7 @@ export default function FavoritesPage() {
   return (
     <>
       <PageHeading
+        eyebrow="Yours"
         title="Favourites"
         lead="Songs you saved, kept in this browser. No account needed."
       />

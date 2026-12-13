@@ -21,13 +21,14 @@ export default async function TopPage() {
   return (
     <>
       <PageHeading
+        eyebrow="Charts"
         title="Most played this week"
         lead="Ranked by how often each sheet was opened over the last seven days."
       />
       {songs.length === 0 ? (
         <EmptyState>No songs yet.</EmptyState>
       ) : (
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <SongRows songs={songs} ranked />
           <section>
             <SectionHeading title="Artists this week" href="/artists" linkLabel="All artists" />

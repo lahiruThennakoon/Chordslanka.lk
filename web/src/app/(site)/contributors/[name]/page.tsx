@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
-import { PageHeading } from "@/components/site/site-shell";
+import { Avatar } from "@/components/site/tiles";
 import { SongRows } from "@/components/site/song-list";
 import { listSongsByContributor } from "@/server/queries/catalog";
 
@@ -23,16 +23,20 @@ export default async function ContributorPage({ params }: PageProps) {
 
   return (
     <>
-      <p className="mb-3 text-sm text-zinc-500">
-        <Link href="/contributors" className="hover:text-rose-700">
-          Contributors
-        </Link>{" "}
-        <span aria-hidden>/</span> {name}
-      </p>
-      <PageHeading
-        title={name}
-        lead={`Contributed ${songs.length} ${songs.length === 1 ? "song" : "songs"}.`}
-      />
+      <div className="mb-10 flex flex-wrap items-center gap-5 rounded-3xl border border-zinc-200 bg-white p-6 sm:gap-7 sm:p-8">
+        <Avatar name={name} size="xl" />
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-700">
+            <Link href="/contributors" className="hover:underline">
+              Contributors
+            </Link>
+          </p>
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">{name}</h1>
+          <p className="mt-2 text-zinc-600">
+            Wrote out {songs.length} {songs.length === 1 ? "song" : "songs"} on the site.
+          </p>
+        </div>
+      </div>
       <SongRows songs={songs} />
     </>
   );

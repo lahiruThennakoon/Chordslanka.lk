@@ -20,6 +20,7 @@ function scrollRate(speed: number): number {
 
 const buttonClass =
   "flex h-9 min-w-9 items-center justify-center rounded-md border border-zinc-300 bg-white px-2 text-sm font-semibold text-zinc-800 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-white";
+const statClass = "rounded-xl border border-zinc-200 bg-white px-4 py-2";
 const labelClass =
   "text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500";
 
@@ -112,21 +113,21 @@ export function SongSheet({
 
   return (
     <>
-      <dl className="mt-6 flex flex-wrap items-start gap-x-8 gap-y-4 text-sm">
-        <div>
+      <dl className="mt-6 flex flex-wrap gap-2.5 text-sm">
+        <div className={statClass}>
           <dt className={labelClass}>Key</dt>
-          <dd className="mt-1.5 font-semibold text-zinc-900">{keyLabel}</dd>
+          <dd className="mt-0.5 font-semibold text-zinc-900">{keyLabel}</dd>
         </div>
         {beat ? (
-          <div>
+          <div className={statClass}>
             <dt className={labelClass}>Beat</dt>
-            <dd className="mt-1.5 font-semibold text-zinc-900">{beat}</dd>
+            <dd className="mt-0.5 font-mono font-semibold text-zinc-900">{beat}</dd>
           </div>
         ) : null}
         {capo ? (
-          <div>
+          <div className={statClass}>
             <dt className={labelClass}>Capo</dt>
-            <dd className="mt-1.5 font-semibold text-zinc-900">
+            <dd className="mt-0.5 font-semibold text-zinc-900">
               <span className="font-normal text-zinc-500">Fret</span> {capo}
             </dd>
           </div>
@@ -137,7 +138,7 @@ export function SongSheet({
       <div
         role="toolbar"
         aria-label="Sheet tools"
-        className="sticky top-2 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-zinc-200 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur print:hidden"
+        className="sticky top-2 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-zinc-200 bg-white/95 px-3 py-2.5 shadow-md shadow-zinc-900/5 backdrop-blur print:hidden"
       >
         <div className="flex items-center gap-2">
           <span className={labelClass}>Transpose</span>
@@ -215,7 +216,7 @@ export function SongSheet({
             title="Two columns"
             className={
               columns
-                ? "hidden h-9 min-w-9 items-center justify-center rounded-md border border-rose-700 bg-rose-700 px-2 text-white hover:bg-rose-800 lg:flex"
+                ? "hidden h-9 min-w-9 items-center justify-center rounded-md border border-accent bg-accent px-2 text-onaccent hover:bg-accent-strong lg:flex"
                 : `${buttonClass} hidden lg:flex`
             }
           >
@@ -243,7 +244,7 @@ export function SongSheet({
             type="button"
             onClick={() => setScrolling((value) => !value)}
             aria-pressed={scrolling}
-            className="flex h-9 items-center gap-2 rounded-md bg-rose-700 px-4 text-sm font-semibold text-white hover:bg-rose-800"
+            className="flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-onaccent hover:bg-accent-strong"
           >
             <span aria-hidden>{scrolling ? "❚❚" : "▶"}</span>
             {scrolling ? "Pause" : "Auto-scroll"}
@@ -274,7 +275,7 @@ export function SongSheet({
       </div>
 
       <article
-        className={`mt-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8 print:static print:mt-6 print:w-auto print:translate-x-0 print:border-0 print:p-0 print:shadow-none ${
+        className={`mt-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8 print:static print:mt-6 print:w-auto print:translate-x-0 print:border-0 print:p-0 print:shadow-none ${
           // Two columns need more room than the reading width gives.
           columns
             ? "lg:relative lg:left-1/2 lg:w-[min(76rem,calc(100vw-3rem))] lg:-translate-x-1/2"
