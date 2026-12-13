@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import logoFlag from "@/assets/brand/logo-flag.png";
 import { NavLinks } from "./nav-links";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -26,25 +28,24 @@ function SearchBox({ className }: { className?: string }) {
           name="q"
           minLength={2}
           placeholder="Song, artist or a line of the lyrics"
-          className="h-10 w-full rounded-full border border-zinc-200 bg-zinc-100 pl-10 pr-4 text-sm outline-none placeholder:text-zinc-500 focus:border-rose-600 focus:bg-white focus:ring-4 focus:ring-rose-100"
+          className="h-10 w-full rounded-full border border-zinc-200 bg-zinc-100 pl-10 pr-4 text-sm outline-none placeholder:text-zinc-500 focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/25"
         />
       </div>
     </form>
   );
 }
 
-export function Logo() {
+/** The wordmark. It is drawn for a dark ground, so it only sits on the dark header and footer. */
+export function Logo({ size = "header" }: { size?: "header" | "footer" }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5 text-lg font-semibold tracking-tight">
-      <span
-        aria-hidden
-        className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-rose-500 to-accent-strong font-mono text-sm font-bold text-onaccent shadow-sm shadow-rose-900/30"
-      >
-        C<span className="-mt-2 text-[9px]">♯</span>
-      </span>
-      <span>
-        Chords<span className="text-rose-700">lanka</span>
-      </span>
+    <Link href="/" className="block shrink-0" aria-label="ChordsLanka.lk home">
+      <Image
+        src={logoFlag}
+        alt="ChordsLanka.lk — songs, chords, lyrics"
+        priority={size === "header"}
+        sizes={size === "header" ? "100px" : "160px"}
+        className={size === "header" ? "h-14 w-auto sm:h-16" : "h-24 w-auto"}
+      />
     </Link>
   );
 }
@@ -80,8 +81,8 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      <header className="border-b border-zinc-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-3">
+      <header className="on-ink border-b border-zinc-200 bg-ink text-zinc-900 print:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-1.5">
           <Logo />
           <nav
             aria-label="Browse"
@@ -106,10 +107,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-zinc-200 bg-white print:hidden">
+      <footer className="on-ink border-t border-zinc-200 bg-ink text-zinc-900 print:hidden">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div>
-            <Logo />
+            <Logo size="footer" />
             <p className="mt-3 max-w-sm text-sm text-zinc-600">
               Sinhala songs with the chords above the words. Transpose, see the shapes, and
               play along.
@@ -123,7 +124,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               <ul className="mt-3 space-y-2 text-sm">
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-zinc-700 hover:text-rose-700">
+                    <Link href={link.href} className="text-zinc-700 hover:text-accent">
                       {link.label}
                     </Link>
                   </li>

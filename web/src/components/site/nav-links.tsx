@@ -23,7 +23,7 @@ export function NavLinks() {
             href={link.href}
             aria-current={active ? "page" : undefined}
             className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium ${
-              active ? "bg-rose-50 text-rose-700" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+              active ? "bg-accent/15 text-accent" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
             }`}
           >
             {link.label}

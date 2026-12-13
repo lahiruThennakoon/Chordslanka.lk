@@ -19,10 +19,10 @@
   /* The hero and other always-dark surfaces, in either theme. */
   --color-ink: #0e0c12;
   --color-onink: #fafafa;
-  /* Filled buttons. Kept apart from rose text so each can change with the theme. */
-  --color-accent: #be123c;
-  --color-accent-strong: #9f1239;
-  --color-onaccent: #ffffff;
+  /* Filled buttons: the gold of the logo, with dark lettering on it. */
+  --color-accent: #f5a400;
+  --color-accent-strong: #ffb81f;
+  --color-onaccent: #1c1203;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -42,10 +42,12 @@ body {
  * Dark theme for the public site. The neutral and rose scales are turned
  * round inside the site frame, so every existing class follows without a
  * dark: twin. Staff pages sit outside the frame and stay light. Paper is
- * always printed light.
+ * always printed light. The header and footer carry the logo, which is drawn
+ * for a dark ground, so they take the dark scales in both themes.
  */
 @media not print {
-  .dark .site-theme {
+  .dark .site-theme,
+  .site-theme .on-ink {
     color-scheme: dark;
     --color-white: #17171b;
     --color-zinc-50: #0b0b0e;
@@ -71,8 +73,6 @@ body {
     --color-emerald-800: #a7f3d0;
     --color-emerald-900: #bbf7d0;
     --color-red-600: #f87171;
-    --color-accent: #e11d48;
-    --color-accent-strong: #f43f5e;
   }
 }
 
@@ -93,7 +93,8 @@ body {
 }
 
 @media not print {
-  .dark .site-theme .tint {
+  .dark .site-theme .tint,
+  .site-theme .on-ink .tint {
     background-color: hsl(var(--tint-h) 45% 17%);
     color: hsl(var(--tint-h) 90% 80%);
   }
@@ -102,7 +103,7 @@ body {
 /* The dark band at the top of the home page. */
 .hero-glow {
   background:
-    radial-gradient(52rem 26rem at 88% -8%, rgb(225 29 72 / 0.42), transparent 62%),
-    radial-gradient(36rem 22rem at -6% 112%, rgb(245 158 11 / 0.14), transparent 60%),
+    radial-gradient(52rem 26rem at 88% -8%, rgb(245 164 0 / 0.34), transparent 62%),
+    radial-gradient(40rem 24rem at -6% 112%, rgb(141 21 58 / 0.55), transparent 60%),
     var(--color-ink);
 }

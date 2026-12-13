@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import logoPick from "@/assets/brand/logo-pick.png";
 import { getDb } from "@/db";
 import { EmptyState, SectionHeading } from "@/components/site/site-shell";
 import { ArtistChips, LetterStrip, SongGrid, SongRows } from "@/components/site/song-list";
@@ -12,50 +14,6 @@ import {
 } from "@/server/queries/catalog";
 
 export const instant = false;
-
-/** A made-up sheet for the hero: the shape of a song page, not a real song. */
-const SAMPLE_SHEET = [
-  { chords: ["G", "Em"], gaps: ["w-24", "w-16"] },
-  { chords: ["C", "D"], gaps: ["w-16", "w-28"] },
-  { chords: ["Am", "D7", "G"], gaps: ["w-12", "w-14", "w-10"] },
-];
-
-function HeroSheet() {
-  return (
-    <div
-      aria-hidden
-      className="hidden w-72 shrink-0 rotate-3 rounded-2xl border border-onink/10 bg-onink/[0.06] p-5 shadow-2xl shadow-black/40 backdrop-blur lg:block"
-    >
-      <div className="flex items-center justify-between">
-        <span className="h-2.5 w-28 rounded-full bg-onink/40" />
-        <span className="rounded-md bg-rose-500/20 px-2 py-0.5 font-mono text-xs font-bold text-[#fda4af]">
-          G
-        </span>
-      </div>
-      <span className="mt-2 block h-2 w-16 rounded-full bg-onink/20" />
-      <div className="mt-5 space-y-4">
-        {SAMPLE_SHEET.map((row, index) => (
-          <div key={index}>
-            <div className="flex gap-3">
-              {row.chords.map((chord, position) => (
-                <span key={chord} className={`${row.gaps[position]} font-mono text-sm font-bold text-[#fb7185]`}>
-                  {chord}
-                </span>
-              ))}
-            </div>
-            <span className="mt-1.5 block h-2 rounded-full bg-onink/15" style={{ width: `${88 - index * 14}%` }} />
-          </div>
-        ))}
-      </div>
-      <div className="mt-5 flex items-center gap-2 border-t border-onink/10 pt-4">
-        <span className="flex h-7 w-7 items-center justify-center rounded-md border border-onink/20 text-sm text-onink/70">−</span>
-        <span className="font-mono text-xs font-bold text-[#fda4af]">+2</span>
-        <span className="flex h-7 w-7 items-center justify-center rounded-md border border-onink/20 text-sm text-onink/70">+</span>
-        <span className="ml-auto rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-onaccent">▶ Auto-scroll</span>
-      </div>
-    </div>
-  );
-}
 
 const FEATURES = [
   { title: "Transpose", text: "Move any song to the key that suits your voice." },
@@ -80,14 +38,14 @@ export default async function Home() {
         <div className="flex items-center justify-between gap-10">
           <div className="min-w-0 max-w-2xl">
             <p className="inline-flex items-center gap-2 rounded-full border border-onink/15 bg-onink/[0.06] px-3 py-1 text-xs font-medium text-onink/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#fb7185]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
               {counts.songs} {counts.songs === 1 ? "song" : "songs"} · {counts.artists}{" "}
               {counts.artists === 1 ? "artist" : "artists"}
             </p>
             <h1 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">
               Sinhala songs,
               <br />
-              <span className="bg-gradient-to-r from-[#fda4af] to-[#fde68a] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#fcd34d] to-[#f59e0b] bg-clip-text text-transparent">
                 with the chords.
               </span>
             </h1>
@@ -105,7 +63,7 @@ export default async function Home() {
                 name="q"
                 minLength={2}
                 placeholder="Song, artist or a line of the lyrics"
-                className="h-13 w-full rounded-full bg-onink px-6 text-ink outline-none placeholder:text-ink/50 focus:ring-4 focus:ring-rose-400/50"
+                className="h-13 w-full rounded-full bg-onink px-6 text-ink outline-none placeholder:text-ink/50 focus:ring-4 focus:ring-accent/50"
               />
               <button
                 type="submit"
@@ -121,7 +79,7 @@ export default async function Home() {
                   <Link
                     key={song.id}
                     href={`/songs/${song.id}`}
-                    className="rounded-full border border-onink/15 px-3 py-1 font-lyric text-onink/85 hover:border-[#fda4af] hover:text-[#fecdd3]"
+                    className="rounded-full border border-onink/15 px-3 py-1 font-lyric text-onink/85 hover:border-accent hover:text-[#fcd34d]"
                   >
                     {song.title}
                   </Link>
@@ -129,7 +87,13 @@ export default async function Home() {
               </p>
             ) : null}
           </div>
-          <HeroSheet />
+          <Image
+            src={logoPick}
+            alt=""
+            priority
+            sizes="(min-width: 1024px) 380px, 0px"
+            className="hidden w-[380px] shrink-0 drop-shadow-2xl lg:block"
+          />
         </div>
       </section>
 
