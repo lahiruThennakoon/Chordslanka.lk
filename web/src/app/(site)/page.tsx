@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import logoPick from "@/assets/brand/logo-pick.png";
 import { getDb } from "@/db";
+import { ArtistSearch } from "@/components/site/artist-search";
 import { EmptyState, SectionHeading } from "@/components/site/site-shell";
 import { ArtistChips, LetterStrip, SongGrid, SongRows } from "@/components/site/song-list";
 import {
@@ -129,7 +130,9 @@ export default async function Home() {
 
           <section>
             <SectionHeading title="Artists" href="/artists" linkLabel="All artists" />
-            <ArtistChips artists={artists} />
+            <ArtistSearch>
+              <ArtistChips artists={artists} />
+            </ArtistSearch>
           </section>
 
           <section>

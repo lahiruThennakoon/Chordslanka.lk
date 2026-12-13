@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getDb } from "@/db";
+import { ArtistSearch } from "@/components/site/artist-search";
 import { EmptyState, PageHeading } from "@/components/site/site-shell";
 import { ArtistCards, LetterStrip } from "@/components/site/song-list";
 import { LETTERS, listArtists } from "@/server/queries/catalog";
@@ -37,7 +38,7 @@ export default async function ArtistsPage() {
       {artists.length === 0 ? (
         <EmptyState>No artists yet.</EmptyState>
       ) : (
-        <>
+        <ArtistSearch artists={artists}>
           <LetterStrip letters={LETTERS} counts={counts} hrefPrefix="#letter-" />
           <div className="mt-10 space-y-10">
             {LETTERS.filter((letter) => groups.has(letter)).map((letter) => (
@@ -50,7 +51,7 @@ export default async function ArtistsPage() {
               </section>
             ))}
           </div>
-        </>
+        </ArtistSearch>
       )}
     </>
   );
