@@ -78,7 +78,12 @@ export function parseBarsRow(html: string): string {
 
 const SECTION = /<section class="sheet-sec"[^>]*>([\s\S]*?)<\/section>/g;
 const ROW =
-  /<div class="sheet-line sheet-chords"[^>]*>([\s\S]*?)<\/div>|<div class="sheet-bars"[^>]*>([\s\S]*?)<\/div>|<div class="sheet-line">([\s\S]*?)<\/div>/g;
+  /<div class="sheet-line sheet-chords"[^>]*>([\s\S]*?)<\/div>|<div class="sheet-bars"[^>]*>([\s\S]*?)<\/div>|<div class="sheet-line">([\s\S]*?)<\/div>|<div class="(sheet-gap)"[^>]*>/g;
+
+/** A line with no chords above it keeps its own spacing: "(Strum)  Dm  -  -  -". */
+function spacedText(html: string): string {
+  return decodeEntities(html.replace(/<[^>]*>/g, "")).replace(/[\t\r\n]+/g, " ").trimEnd();
+}
 
 /** The parser marks chord-only rows with an em dash; mirror that here. */
 const CHORD_ONLY = "—";
@@ -95,7 +100,17 @@ function parseSheet(html: string): SongLine[] {
 
     let pending: string | null = null;
     for (const row of body.matchAll(ROW)) {
-      const [, chordRow, barsRow, plainRow] = row;
+      const [, chordRow, barsRow, plainRow, gap] = row;
+
+      // The space between two stanzas, or two groups of bars, is part of the sheet.
+      if (gap !== undefined) {
+        if (pending !== null) {
+          lines.push({ chords: pending, lyric: CHORD_ONLY });
+          pending = null;
+        }
+        if (lines.length > 0 && lines[lines.length - 1]!.lyric !== "") lines.push({ lyric: "" });
+        continue;
+      }
 
       if (chordRow !== undefined) {
         if (pending !== null) lines.push({ chords: pending, lyric: CHORD_ONLY });
@@ -117,11 +132,13 @@ function parseSheet(html: string): SongLine[] {
         lines.push({ chords: pending, lyric });
         pending = null;
       } else if (lyric) {
-        lines.push({ lyric });
+        lines.push({ lyric: spacedText(plainRow ?? "") });
       }
     }
 
     if (pending !== null) lines.push({ chords: pending, lyric: CHORD_ONLY });
+    // A gap that closes a section separates nothing.
+    while (lines.length > 0 && lines[lines.length - 1]!.lyric === "" && !lines[lines.length - 1]!.chords) lines.pop();
   }
 
   return lines;

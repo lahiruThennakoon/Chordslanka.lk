@@ -10,6 +10,7 @@ import {
 
 type Block =
   | { kind: "divider" }
+  | { kind: "gap" }
   | { kind: "section"; label: string }
   | { kind: "bars"; rows: string[] }
   | { kind: "lyric"; chords: string; lyric: string };
@@ -25,7 +26,11 @@ function toBlocks(lines: SongLine[]): Block[] {
     if (isDividerLine(line.lyric) && !hasChords) {
       blocks.push({ kind: "divider" });
     } else if (!lyric.trim()) {
-      if (!hasChords) continue;
+      if (!hasChords) {
+        // A blank line parts two stanzas, or two groups of bars.
+        if (blocks[blocks.length - 1]?.kind !== "gap") blocks.push({ kind: "gap" });
+        continue;
+      }
       // Consecutive bar rows belong to one progression.
       const last = blocks[blocks.length - 1];
       if (last?.kind === "bars") last.rows.push(chords);
@@ -62,11 +67,20 @@ export function ChordSheet({
   /** Flow the sheet into two columns on wide screens. */
   columns?: boolean;
 }) {
-  const blocks = toBlocks(lines).filter(
-    (block, i, all) =>
-      block.kind !== "divider" ||
-      (all[i - 1]?.kind !== "section" && all[i + 1]?.kind !== "section"),
-  );
+  const blocks = toBlocks(lines)
+    .filter(
+      (block, i, all) =>
+        block.kind !== "divider" ||
+        (all[i - 1]?.kind !== "section" && all[i + 1]?.kind !== "section"),
+    )
+    // A gap only shows between two blocks of content.
+    .filter((block, i, all) => {
+      if (block.kind !== "gap") return true;
+      const before = all[i - 1]?.kind;
+      const after = all[i + 1]?.kind;
+      const content = (kind: string | undefined) => kind === "bars" || kind === "lyric";
+      return content(before) && content(after);
+    });
   const text = size === "reading" ? "text-[17px] sm:text-lg" : "text-sm";
 
   return (
@@ -83,6 +97,10 @@ export function ChordSheet({
 
         if (block.kind === "divider") {
           return <hr key={i} className="my-6 border-zinc-200" />;
+        }
+
+        if (block.kind === "gap") {
+          return <div key={i} aria-hidden className="h-[0.9em]" />;
         }
 
         if (block.kind === "section") {
@@ -107,19 +125,12 @@ export function ChordSheet({
             const longest = Math.max(...barLines.flat().map((bar) => bar.length));
             const barChars = Math.max(5, longest + 3);
             const barWidth = `${barChars}ch`;
-            // Short lines sit two to a row, half the height, but only where the
-            // column they are in has the room: a second line that does not fit
-            // wraps under the first instead of spilling out.
-            const paired = barLines.length > 1 && barsAcross * barChars * 2 <= 64;
-            const lineChars = barsAcross * barChars;
             return (
               <div
                 key={i}
-                // Mono here so "ch" means the same as in the bars themselves.
-                style={{
-                  maxWidth: `min(100%, calc(${paired ? lineChars * 2 : lineChars}ch + 2.5rem))`,
-                }}
-                className={`flex flex-wrap break-inside-avoid gap-x-5 gap-y-1 font-mono text-[0.95em] ${
+                // One line of bars per row, in the order they are played. Mono
+                // here so "ch" means the same as in the bars themselves.
+                className={`flex flex-col break-inside-avoid gap-y-1 font-mono text-[0.95em] ${
                   first ? "" : "mt-2"
                 }`}
               >

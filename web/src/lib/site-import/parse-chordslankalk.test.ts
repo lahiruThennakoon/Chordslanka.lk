@@ -111,3 +111,52 @@ describe("parseChordslankalkSong", () => {
     ]);
   });
 });
+
+describe("parseChordslankalkSong gaps and spacing", () => {
+  const bars = (...chords: string[]) =>
+    `<div class="sheet-bars" style="x">${chords
+      .map((chord) => `<span class="bar"><b class="ch" data-chord="${chord}">${chord}</b></span>`)
+      .join("")}</div>`;
+  const gap = '<div class="sheet-gap" aria-hidden="true"></div>';
+  const page = [
+    '<div data-song data-id="7" data-key="Dm" data-capo="0">',
+    "<h1>Viduli <small>chords</small></h1>",
+    '<section class="sheet-sec" data-name="Intro">',
+    '<p class="sheet-label">Intro</p>',
+    '<div class="sheet-line">(Strum)  Dm  -  -  -</div>',
+    gap,
+    bars("Dm", "C#"),
+    bars("A", "G"),
+    gap,
+    bars("Dm", "C"),
+    gap,
+    "</section>",
+    '<section class="sheet-sec" data-name="Verse">',
+    '<p class="sheet-label">Verse</p>',
+    gap,
+    '<div class="sheet-line">First stanza</div>',
+    gap,
+    gap,
+    '<div class="sheet-line">Second stanza</div>',
+    "</section>",
+  ].join("");
+
+  it("keeps the gap between groups and the spacing of a line without chords", () => {
+    const song = parseChordslankalkSong(page)!;
+    expect(song.lines).toEqual([
+      { lyric: "Intro" },
+      { lyric: "(Strum)  Dm  -  -  -" },
+      { lyric: "" },
+      { chords: "Dm | C#", lyric: "—" },
+      { chords: "A | G", lyric: "—" },
+      { lyric: "" },
+      { chords: "Dm | C", lyric: "—" },
+      { lyric: "---" },
+      { lyric: "Verse" },
+      { lyric: "" },
+      { lyric: "First stanza" },
+      { lyric: "" },
+      { lyric: "Second stanza" },
+    ]);
+  });
+});
