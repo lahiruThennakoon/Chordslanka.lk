@@ -6,6 +6,7 @@ import {
   type SongDetailsError,
   type SongDetailsInput,
 } from "@/lib/song-details";
+import { buildSongIndex } from "@/lib/song-index";
 import { linkSongArtist } from "./link-song-artist";
 
 export type CreateSongInput = {
@@ -57,6 +58,7 @@ export async function createSong(
       artistDisplayName: artistName,
       contentJson: content.data,
       ...details.details,
+      ...buildSongIndex(content.data, details.details.keySignature),
     })
     .returning({ id: songs.id });
 

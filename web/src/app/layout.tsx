@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Sinhala } from "next/font/google";
+import { siteUrl } from "@/lib/site-url";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -20,13 +21,15 @@ const notoSinhala = Noto_Sans_Sinhala({
   weight: ["400", "600"],
 });
 
-const siteUrl =
-  process.env.AUTH_URL?.trim() || "https://chordslanka.lk";
-
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Chordslanka",
-  description: "Chord learning for Sri Lanka — chordslanka.lk",
+  title: {
+    default: "Chordslanka — Sinhala song chords and lyrics",
+    template: "%s · Chordslanka",
+  },
+  description:
+    "Sinhala song chords and lyrics. Transpose to your key, see guitar and keyboard shapes, and auto-scroll while you play.",
+  openGraph: { siteName: "Chordslanka", type: "website" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

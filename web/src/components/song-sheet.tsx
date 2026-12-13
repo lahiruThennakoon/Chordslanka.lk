@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChordDiagrams } from "@/components/chord-diagrams";
 import { ChordSheet } from "@/components/chord-sheet";
 import { listChords } from "@/lib/chord-token";
 import type { SongLine } from "@/lib/song-content";
@@ -130,23 +131,9 @@ export function SongSheet({
             </dd>
           </div>
         ) : null}
-        {chords.length > 0 ? (
-          <div className="min-w-0 flex-1">
-            <dt className={labelClass}>Chords in this song</dt>
-            <dd className="mt-1.5 flex flex-wrap gap-1.5">
-              {chords.map((chord) => (
-                <span
-                  key={chord}
-                  className="rounded-md bg-white px-2 py-0.5 font-mono text-[13px] font-semibold text-rose-700 ring-1 ring-zinc-200"
-                >
-                  {chord}
-                </span>
-              ))}
-            </dd>
-          </div>
-        ) : null}
       </dl>
 
+      <ChordDiagrams chords={chords} />
       <div
         role="toolbar"
         aria-label="Sheet tools"

@@ -1,0 +1,288 @@
+import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import { persons, songPersons, songs } from "@/db/schema";
+import { normalizeSearchQuery, toIlikeContains } from "@/lib/search-query";
+
+/** What every list of songs shows: enough to pick one, nothing more. */
+export type SongCard = {
+  id: string;
+  title: string;
+  artistDisplayName: string | null;
+  keySignature: string | null;
+  beat: string | null;
+};
+
+const card = {
+  id: songs.id,
+  title: songs.title,
+  artistDisplayName: songs.artistDisplayName,
+  keySignature: songs.keySignature,
+  beat: songs.beat,
+};
+
+const published = eq(songs.status, "published");
+
+/** Rows from a raw query, whichever shape the driver returns them in. */
+function rowsOf<T>(result: unknown): T[] {
+  const maybe = result as { rows?: T[] };
+  return maybe.rows ?? (result as T[]);
+}
+
+export async function listRecentSongs(db: Db, limit = 12): Promise<SongCard[]> {
+  return db.select(card).from(songs).where(published).orderBy(desc(songs.createdAt)).limit(limit);
+}
+
+export type RankedSong = SongCard & { views: number };
+
+/**
+ * Most played over the last days. Songs nobody opened in that window follow,
+ * by all-time plays, so the list is never empty on a quiet week.
+ */
+export async function listTopSongs(db: Db, options: { days?: number; limit?: number } = {}): Promise<RankedSong[]> {
+  const days = options.days ?? 7;
+  const limit = options.limit ?? 20;
+  const result = await db.execute(sql`
+    select s.id, s.title, s.artist_display_name as "artistDisplayName",
+           s.key_signature as "keySignature", s.beat,
+           coalesce(v.views, 0)::int as views
+    from songs s
+    left join (
+      select song_id, sum(views) as views
+      from song_daily_views
+      where day > current_date - ${days}::int
+      group by song_id
+    ) v on v.song_id = s.id
+    where s.status = 'published'
+    order by coalesce(v.views, 0) desc, s.view_count desc, s.created_at desc
+    limit ${limit}
+  `);
+  return rowsOf<RankedSong>(result);
+}
+
+/** The first character of a title as a browsing bucket: A–Z, or "#" for the rest. */
+export const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"] as const;
+
+const letterOf = (column: unknown) =>
+  sql<string>`case when upper(left(trim(${column}), 1)) between 'A' and 'Z' then upper(left(trim(${column}), 1)) else '#' end`;
+
+export async function countSongsByLetter(db: Db): Promise<Record<string, number>> {
+  const letter = letterOf(songs.title);
+  const rows = await db
+    .select({ letter, total: sql<number>`count(*)::int` })
+    .from(songs)
+    .where(published)
+    .groupBy(letter);
+  return Object.fromEntries(rows.map((row) => [row.letter, row.total]));
+}
+
+export async function listSongsByLetter(db: Db, letter: string, limit = 500): Promise<SongCard[]> {
+  return db
+    .select(card)
+    .from(songs)
+    .where(and(published, sql`${letterOf(songs.title)} = ${letter}`))
+    .orderBy(sql`lower(${songs.title})`)
+    .limit(limit);
+}
+
+export type ArtistSummary = { id: string; name: string; songs: number };
+
+/** Artists with at least one published song, counted live so the number is never stale. */
+export async function listArtists(db: Db): Promise<ArtistSummary[]> {
+  return db
+    .select({
+      id: persons.id,
+      name: persons.displayName,
+      songs: sql<number>`count(${songs.id})::int`,
+    })
+    .from(persons)
+    .innerJoin(songPersons, eq(songPersons.personId, persons.id))
+    .innerJoin(songs, and(eq(songs.id, songPersons.songId), published))
+    .where(eq(persons.role, "artist"))
+    .groupBy(persons.id, persons.displayName)
+    .orderBy(sql`lower(${persons.displayName})`);
+}
+
+export async function listTopArtists(db: Db, options: { days?: number; limit?: number } = {}): Promise<ArtistSummary[]> {
+  const days = options.days ?? 7;
+  const limit = options.limit ?? 8;
+  const result = await db.execute(sql`
+    select p.id, p.display_name as name, count(distinct s.id)::int as songs
+    from persons p
+    join song_persons sp on sp.person_id = p.id
+    join songs s on s.id = sp.song_id and s.status = 'published'
+    left join song_daily_views v on v.song_id = s.id and v.day > current_date - ${days}::int
+    where p.role = 'artist'
+    group by p.id, p.display_name
+    order by coalesce(sum(v.views), 0) desc, count(distinct s.id) desc, lower(p.display_name)
+    limit ${limit}
+  `);
+  return rowsOf<ArtistSummary>(result);
+}
+
+export async function getArtist(db: Db, artistId: string): Promise<{ id: string; name: string } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(artistId)) return null;
+  const rows = await db
+    .select({ id: persons.id, name: persons.displayName })
+    .from(persons)
+    .where(and(eq(persons.id, artistId), eq(persons.role, "artist")))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function listSongsByArtist(db: Db, artistId: string): Promise<RankedSong[]> {
+  return db
+    .select({ ...card, views: songs.viewCount })
+    .from(songs)
+    .innerJoin(songPersons, eq(songPersons.songId, songs.id))
+    .where(and(published, eq(songPersons.personId, artistId)))
+    .orderBy(sql`lower(${songs.title})`);
+}
+
+/** The artist page a song's byline links to. */
+export async function getSongArtistId(db: Db, songId: string): Promise<string | null> {
+  const rows = await db
+    .select({ personId: songPersons.personId })
+    .from(songPersons)
+    .where(and(eq(songPersons.songId, songId), eq(songPersons.role, "artist")))
+    .limit(1);
+  return rows[0]?.personId ?? null;
+}
+
+export async function listMoreByArtist(db: Db, artistId: string, excludeSongId: string, limit = 6): Promise<SongCard[]> {
+  return db
+    .select(card)
+    .from(songs)
+    .innerJoin(songPersons, eq(songPersons.songId, songs.id))
+    .where(and(published, eq(songPersons.personId, artistId), ne(songs.id, excludeSongId)))
+    .orderBy(desc(songs.viewCount), sql`lower(${songs.title})`)
+    .limit(limit);
+}
+
+export type SimilarSong = SongCard & { shared: number };
+
+/**
+ * Songs built from the same changes. Chords are stored key-independent, so a
+ * song in D and one in G that both go I–IV–V match. At least two shared chords
+ * are needed; one in common is true of almost any pair.
+ */
+export async function listSimilarSongs(db: Db, songId: string, chords: string[], limit = 6): Promise<SimilarSong[]> {
+  if (chords.length < 2) return [];
+  const mine = sql`array[${sql.join(chords.map((chord) => sql`${chord}`), sql`, `)}]::text[]`;
+  const result = await db.execute(sql`
+    select s.id, s.title, s.artist_display_name as "artistDisplayName",
+           s.key_signature as "keySignature", s.beat, m.shared::int as shared
+    from songs s
+    cross join lateral (
+      select count(*) as shared from unnest(s.chords) c where c = any(${mine})
+    ) m
+    where s.status = 'published' and s.id <> ${songId} and m.shared >= 2
+    order by m.shared::float / (cardinality(s.chords) + ${chords.length} - m.shared) desc, s.view_count desc
+    limit ${limit}
+  `);
+  return rowsOf<SimilarSong>(result);
+}
+
+export type ContributorSummary = { name: string; songs: number };
+
+export async function listContributors(db: Db): Promise<ContributorSummary[]> {
+  const name = sql<string>`trim(${songs.contributorName})`;
+  return db
+    .select({ name, songs: sql<number>`count(*)::int` })
+    .from(songs)
+    .where(and(published, sql`trim(coalesce(${songs.contributorName}, '')) <> ''`))
+    .groupBy(name)
+    .orderBy(sql`count(*) desc`, sql`lower(trim(${songs.contributorName}))`);
+}
+
+export async function listSongsByContributor(db: Db, name: string): Promise<SongCard[]> {
+  return db
+    .select(card)
+    .from(songs)
+    .where(and(published, sql`lower(trim(${songs.contributorName})) = ${name.trim().toLowerCase()}`))
+    .orderBy(sql`lower(${songs.title})`);
+}
+
+export type SearchHit = SongCard & {
+  /** The lyric line that matched, when the title and artist did not. */
+  lyricLine: string | null;
+};
+
+export type SearchResults = { songs: SearchHit[]; artists: ArtistSummary[] };
+
+const MAX_SEARCH_RESULTS = 50;
+
+/** Search titles, artists and lyrics. Title matches come first, lyric matches last. */
+export async function searchCatalog(db: Db, rawQuery: string): Promise<SearchResults> {
+  const query = normalizeSearchQuery(rawQuery);
+  if (!query) return { songs: [], artists: [] };
+  const pattern = toIlikeContains(query);
+  const needle = query.toLowerCase();
+
+  const [songRows, artistRows] = await Promise.all([
+    db
+      .select({
+        ...card,
+        searchText: songs.searchText,
+        rank: sql<number>`case
+          when ${songs.title} ilike ${pattern} then 0
+          when ${songs.artistDisplayName} ilike ${pattern} then 1
+          else 2 end`,
+      })
+      .from(songs)
+      .where(
+        and(
+          published,
+          or(
+            ilike(songs.title, pattern),
+            ilike(songs.artistDisplayName, pattern),
+            ilike(songs.searchText, pattern),
+          ),
+        ),
+      )
+      .orderBy(sql`4`, desc(songs.viewCount), sql`lower(${songs.title})`)
+      .limit(MAX_SEARCH_RESULTS),
+    listArtists(db),
+  ]);
+
+  return {
+    songs: songRows
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ searchText, rank, ...song }) => ({
+        ...song,
+        lyricLine:
+          rank === 2
+            ? (searchText.split("\n").find((line) => line.includes(needle)) ?? null)
+            : null,
+      })),
+    artists: artistRows.filter((artist) => artist.name.toLowerCase().includes(needle)).slice(0, 12),
+  };
+}
+
+/** Count one play. Called from the browser, never during rendering, so crawlers and prerenders do not count. */
+export async function recordSongView(db: Db, songId: string): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(songId)) return;
+  const bumped = await db
+    .update(songs)
+    .set({ viewCount: sql`${songs.viewCount} + 1` })
+    .where(and(eq(songs.id, songId), published))
+    .returning({ id: songs.id });
+  if (bumped.length === 0) return;
+  await db.execute(sql`
+    insert into song_daily_views (song_id, day, views) values (${songId}, current_date, 1)
+    on conflict (song_id, day) do update set views = song_daily_views.views + 1
+  `);
+}
+
+export async function listSitemapEntries(db: Db): Promise<{ songs: { id: string; updatedAt: Date }[]; artists: { id: string }[] }> {
+  const [songRows, artistRows] = await Promise.all([
+    db.select({ id: songs.id, updatedAt: songs.updatedAt }).from(songs).where(published).orderBy(desc(songs.updatedAt)).limit(40000),
+    listArtists(db),
+  ]);
+  return { songs: songRows, artists: artistRows.map((artist) => ({ id: artist.id })) };
+}
+
+export async function getCatalogCounts(db: Db): Promise<{ songs: number; artists: number }> {
+  const [songRow] = await db.select({ total: sql<number>`count(*)::int` }).from(songs).where(published);
+  const artists = await listArtists(db);
+  return { songs: songRow?.total ?? 0, artists: artists.length };
+}

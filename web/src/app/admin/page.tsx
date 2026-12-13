@@ -2,6 +2,7 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
 import { getAdminDashboardStats } from "@/server/queries/admin-dashboard-stats";
+import { countOpenInbox } from "@/server/queries/inbox";
 import { redirect } from "next/navigation";
 
 export const instant = false;
@@ -12,7 +13,10 @@ export default async function AdminHomePage() {
     redirect("/admin/signin");
   }
 
-  const stats = await getAdminDashboardStats(getDb());
+  const [stats, inbox] = await Promise.all([
+    getAdminDashboardStats(getDb()),
+    countOpenInbox(getDb()),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -44,6 +48,21 @@ export default async function AdminHomePage() {
             value={stats.pendingLegacy}
             href="/admin/queue"
           />
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+          Inbox
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard
+            label="Reported problems"
+            value={inbox.feedback}
+            href="/admin/inbox"
+            emphasis={inbox.feedback > 0}
+          />
+          <StatCard label="Song requests" value={inbox.requests} href="/admin/inbox" />
         </div>
       </section>
 

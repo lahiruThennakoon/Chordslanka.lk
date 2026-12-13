@@ -3,6 +3,8 @@ import type { Db } from "@/db";
 import { songs } from "@/db/schema";
 
 export async function getPublishedSong(db: Db, songId: string) {
+  // Anything that is not an id cannot be a song; asking the database would throw.
+  if (!/^[0-9a-f-]{36}$/i.test(songId)) return null;
   const rows = await db
     .select({
       id: songs.id,
@@ -13,6 +15,8 @@ export async function getPublishedSong(db: Db, songId: string) {
       keySignature: songs.keySignature,
       beat: songs.beat,
       capo: songs.capo,
+      chords: songs.chords,
+      updatedAt: songs.updatedAt,
     })
     .from(songs)
     .where(and(eq(songs.id, songId), eq(songs.status, "published")))

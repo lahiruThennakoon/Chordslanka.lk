@@ -1,48 +1,60 @@
 import Link from "next/link";
+import { ReportSongForm } from "@/components/site/inbox-forms";
+import { SectionHeading } from "@/components/site/site-shell";
+import { SongActions, ViewPing } from "@/components/site/song-actions";
+import { SongGrid } from "@/components/site/song-list";
 import { SongSheet } from "@/components/song-sheet";
 import type { SongLine } from "@/lib/song-content";
+import type { SongCard } from "@/server/queries/catalog";
 
 export type SongViewProps = {
+  id: string;
   title: string;
   artistName: string | null;
+  artistId: string | null;
   keySignature: string | null;
   beat?: string | null;
   capo?: number | null;
   contributorName: string | null;
   lines: SongLine[];
+  moreByArtist: SongCard[];
+  similar: SongCard[];
 };
 
 /** The public song page, kept apart from the data loading so it can be previewed. */
 export function SongView({
+  id,
   title,
   artistName,
+  artistId,
   keySignature,
   beat,
   capo,
   contributorName,
   lines,
+  moreByArtist,
+  similar,
 }: SongViewProps) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-zinc-50 text-zinc-900 print:bg-white">
-      <header className="border-b border-zinc-200 bg-white px-4 py-3 print:hidden">
-        <div className="mx-auto flex max-w-3xl items-center justify-between">
-          <Link href="/" className="font-semibold tracking-tight">
-            Chordslanka
-          </Link>
-          <Link href="/search" className="text-sm text-zinc-600 hover:text-zinc-900">
-            Browse songs
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12">
-        <div className="border-l-4 border-rose-600 pl-4">
-          <h1 className="font-lyric text-3xl font-semibold tracking-tight sm:text-4xl">
-            {title}
-          </h1>
-          <p className="mt-2 font-lyric text-lg text-zinc-600">
-            {artistName ?? "Unknown artist"}
-          </p>
+    <>
+      <ViewPing songId={id} />
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 border-l-4 border-rose-600 pl-4">
+            <h1 className="font-lyric text-3xl font-semibold tracking-tight sm:text-4xl">
+              {title}
+            </h1>
+            <p className="mt-2 font-lyric text-lg text-zinc-600">
+              {artistName && artistId ? (
+                <Link href={`/artists/${artistId}`} className="hover:text-rose-700 hover:underline">
+                  {artistName}
+                </Link>
+              ) : (
+                (artistName ?? "Unknown artist")
+              )}
+            </p>
+          </div>
+          <SongActions song={{ id, title, artist: artistName }} />
         </div>
 
         {lines.length === 0 ? (
@@ -58,12 +70,54 @@ export function SongView({
           />
         )}
 
-        {contributorName ? (
-          <p className="mt-6 text-sm text-zinc-500">
-            Contributed by <span className="text-zinc-700">{contributorName}</span>
-          </p>
-        ) : null}
-      </main>
-    </div>
+        <div className="mt-6 flex flex-wrap items-start justify-between gap-x-8 gap-y-3 text-sm text-zinc-500 print:hidden">
+          {contributorName ? (
+            <p>
+              Contributed by{" "}
+              <Link
+                href={`/contributors/${encodeURIComponent(contributorName.trim())}`}
+                className="font-medium text-zinc-700 hover:text-rose-700 hover:underline"
+              >
+                {contributorName}
+              </Link>
+            </p>
+          ) : (
+            <span />
+          )}
+          <details className="group w-full sm:w-auto sm:max-w-md sm:flex-1">
+            <summary className="cursor-pointer list-none font-medium text-zinc-700 hover:text-rose-700 sm:text-right [&::-webkit-details-marker]:hidden">
+              Spotted a wrong chord or word?
+            </summary>
+            <div className="mt-3 rounded-xl border border-zinc-200 bg-white p-4 text-zinc-900">
+              <ReportSongForm songId={id} />
+            </div>
+          </details>
+        </div>
+      </div>
+
+      {moreByArtist.length > 0 || similar.length > 0 ? (
+        <div className="mt-14 space-y-10 border-t border-zinc-200 pt-10 print:hidden">
+          {moreByArtist.length > 0 ? (
+            <section>
+              <SectionHeading
+                title={`More by ${artistName ?? "this artist"}`}
+                href={artistId ? `/artists/${artistId}` : undefined}
+                linkLabel="All songs"
+              />
+              <SongGrid songs={moreByArtist} />
+            </section>
+          ) : null}
+          {similar.length > 0 ? (
+            <section>
+              <SectionHeading title="Songs with the same chords" />
+              <p className="-mt-2 mb-3 text-sm text-zinc-600">
+                If you can play this one, these use the same changes.
+              </p>
+              <SongGrid songs={similar} />
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }

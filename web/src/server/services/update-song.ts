@@ -6,6 +6,7 @@ import {
   type SongContent,
   songContentSchema,
 } from "@/lib/song-content";
+import { buildSongIndex } from "@/lib/song-index";
 import {
   parseSongDetails,
   type SongDetailsError,
@@ -59,6 +60,7 @@ export async function updateSong(
       contentJson: parseSongContent(contentCheck.data),
       status: input.status,
       ...details.details,
+      ...buildSongIndex(contentCheck.data, details.details.keySignature),
       updatedAt: new Date(),
     })
     .where(eq(songs.id, songId));

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { extractionJobs, songs, submissions } from "@/db/schema";
 import { emptySongContent, parseSongContent, type SongContent } from "@/lib/song-content";
+import { buildSongIndex } from "@/lib/song-index";
 import { linkSongArtist } from "./link-song-artist";
 import { findPublishedDuplicate } from "./duplicate-warning";
 
@@ -66,6 +67,7 @@ export async function approveSubmission(
       contributorName: submission.contributorName,
       artistDisplayName: submission.artistName,
       contentJson: initialContent,
+      ...buildSongIndex(initialContent, null),
     })
     .returning({ id: songs.id });
 
