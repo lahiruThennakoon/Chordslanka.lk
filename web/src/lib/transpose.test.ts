@@ -32,6 +32,10 @@ describe("transposeChordRow", () => {
     expect(transposeChordRow("C D", 1)).toBe("C# D#");
   });
 
+  it("transposes chords inside brackets", () => {
+    expect(transposeChordRow("G   (G/Ab/Am)", 2)).toBe("A   (A/Bb/Bm)");
+  });
+
   it("transposes bar rows and keeps the bar lines", () => {
     expect(transposeChordRow("|Am | - | C | - |", 2)).toBe("|Bm | - | D | - |");
     expect(transposeChordRow("G / Em / G", 2)).toBe("A / F#m / A");

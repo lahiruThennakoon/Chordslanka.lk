@@ -21,6 +21,13 @@ describe("isChordRow", () => {
     expect(isChordRow("Am - C - x2")).toBe(true);
   });
 
+  it("accepts chords grouped in brackets", () => {
+    expect(isChordRow("G       Bm          G     (G/Ab/Am)")).toBe(true);
+    expect(isChordRow("[C,G]  Am")).toBe(true);
+    expect(isChordRow("(oya nalale)")).toBe(false);
+    expect(listChords(["G  (G/Ab/Am)"])).toEqual(["G", "Ab", "Am"]);
+  });
+
   it("rejects lyrics typed in Latin letters", () => {
     expect(isChordRow("Eya mata hodin daane")).toBe(false);
     expect(isChordRow("Guru paata handawe")).toBe(false);

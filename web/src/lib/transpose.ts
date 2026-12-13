@@ -59,9 +59,10 @@ export function transposeChordRow(row: string, semitones: number, flats?: boolea
     const text = match[0].startsWith("|")
       ? match[0]
       : match[0]
-          .split("/")
+          // Keep the brackets, slashes and commas of "(G/Ab/Am)" in place.
+          .split(/([()[\]/,]+)/)
           .map((part) => transposeChord(part, semitones, flats))
-          .join("/");
+          .join("");
 
     if (match.index > out.length) out += " ".repeat(match.index - out.length);
     else if (out.length > 0 && !out.endsWith(" ") && !out.endsWith("|") && !text.startsWith("|")) {

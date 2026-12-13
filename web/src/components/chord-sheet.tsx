@@ -106,7 +106,7 @@ export function ChordSheet({
             return (
               <div
                 key={i}
-                className={`break-inside-avoid space-y-1.5 text-[0.85em] ${first ? "" : "mt-3"}`}
+                className={`break-inside-avoid space-y-1.5 text-[0.95em] ${first ? "" : "mt-3"}`}
               >
                 {barLines.map((bars, j) => (
                   <div
@@ -139,7 +139,7 @@ export function ChordSheet({
           return (
             <div key={i} className={`w-max min-w-full break-inside-avoid ${first ? "" : "mt-3"}`}>
               {block.rows.map((row, j) => (
-                <p key={j} className={`whitespace-pre text-[0.85em] ${chordClass}`}>
+                <p key={j} className={`whitespace-pre text-[0.95em] ${chordClass}`}>
                   {stripBarMarker(row)}
                 </p>
               ))}
@@ -160,7 +160,7 @@ export function ChordSheet({
             {alignChordsToLyric(block.chords, block.lyric).map((segment, j) => (
               <span key={j} className="flex flex-col">
                 <span
-                  className={`whitespace-pre text-[0.85em] leading-snug ${chordClass} ${
+                  className={`whitespace-pre text-[0.95em] leading-snug ${chordClass} ${
                     segment.chord ? "pr-3" : ""
                   }`}
                 >

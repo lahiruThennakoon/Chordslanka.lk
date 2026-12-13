@@ -6,6 +6,14 @@ export function isChordName(token: string): boolean {
   return CHORD.test(token);
 }
 
+/**
+ * The chord names inside one word of a row. Chords are often grouped or
+ * offered as alternatives: "G/B", "(G/Ab/Am)", "[C,G]".
+ */
+export function chordParts(token: string): string[] {
+  return token.split(/[()[\]/,]+/).filter(Boolean);
+}
+
 /** The marks that sit between chords in a progression: "-", "/", "x2", "(x2)", "N.C.". */
 const FILLER = /^(?:[-–—/.%]+|\(?x\d+\)?|\(?\d+x\)?|N\.?C\.?)$/i;
 
@@ -32,7 +40,7 @@ export function isChordRow(line: string): boolean {
   const tokens = stripBarMarker(line).split(/[\s|]+/).filter(Boolean);
   let chords = 0;
   for (const token of tokens) {
-    const parts = token.split("/").filter(Boolean);
+    const parts = chordParts(token);
     if (parts.length > 0 && parts.every(isChordName)) {
       chords++;
       continue;
@@ -47,7 +55,7 @@ export function listChords(rows: readonly string[]): string[] {
   const seen = new Set<string>();
   for (const row of rows) {
     for (const token of row.split(/[\s|]+/)) {
-      for (const part of token.split("/")) {
+      for (const part of chordParts(token)) {
         if (isChordName(part)) seen.add(part);
       }
     }
