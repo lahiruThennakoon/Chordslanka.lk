@@ -25,7 +25,13 @@ const FRET_GAP = 18;
 const LEFT = 15;
 const TOP = 24;
 
-function GuitarDiagram({ chord, shape }: { chord: ParsedChord; shape: GuitarShape }) {
+function GuitarDiagram({
+  chord,
+  shape,
+}: {
+  chord: ParsedChord;
+  shape: GuitarShape;
+}) {
   const fretted = shape.frets.filter((fret) => fret > 0);
   const highest = fretted.length > 0 ? Math.max(...fretted) : 1;
   const lowest = fretted.length > 0 ? Math.min(...fretted) : 1;
@@ -38,7 +44,8 @@ function GuitarDiagram({ chord, shape }: { chord: ParsedChord; shape: GuitarShap
   const y = (fret: number) => TOP + (fret - baseFret + 0.5) * FRET_GAP;
 
   const barre = shape.barre;
-  const barreFrom = barre === null ? -1 : shape.frets.findIndex((fret) => fret >= barre);
+  const barreFrom =
+    barre === null ? -1 : shape.frets.findIndex((fret) => fret >= barre);
   const spoken = shape.frets.map((fret) => (fret < 0 ? "x" : fret)).join(" ");
 
   return (
@@ -89,18 +96,41 @@ function GuitarDiagram({ chord, shape }: { chord: ParsedChord; shape: GuitarShap
       {shape.frets.map((fret, string) => {
         if (fret < 0) {
           return (
-            <text key={string} x={x(string)} y={TOP - 8} fontSize="9" textAnchor="middle" fill={GRID}>
+            <text
+              key={string}
+              x={x(string)}
+              y={TOP - 8}
+              fontSize="9"
+              textAnchor="middle"
+              fill={GRID}
+            >
               ×
             </text>
           );
         }
         if (fret === 0) {
           return (
-            <circle key={string} cx={x(string)} cy={TOP - 11} r={3} fill="none" stroke={INK} strokeWidth={1.2} />
+            <circle
+              key={string}
+              cx={x(string)}
+              cy={TOP - 11}
+              r={3}
+              fill="none"
+              stroke={INK}
+              strokeWidth={1.2}
+            />
           );
         }
         if (fret === barre) return null;
-        return <circle key={string} cx={x(string)} cy={y(fret)} r={4.6} fill={ROSE} />;
+        return (
+          <circle
+            key={string}
+            cx={x(string)}
+            cy={y(fret)}
+            r={4.6}
+            fill={ROSE}
+          />
+        );
       })}
     </svg>
   );
@@ -121,7 +151,9 @@ const KEY_HEIGHT = 54;
 function KeyboardDiagram({ chord }: { chord: ParsedChord }) {
   // Two octaves, so the chord reads from its root upwards without wrapping.
   const root = chordPitchClasses(chord)[0] ?? 0;
-  const lit = new Set(chord.intervals.map((interval) => (root + interval) % 24));
+  const lit = new Set(
+    chord.intervals.map((interval) => (root + interval) % 24),
+  );
 
   return (
     <svg
@@ -136,9 +168,22 @@ function KeyboardDiagram({ chord }: { chord: ParsedChord }) {
           const left = 1 + (octave * 7 + index) * KEY_WIDTH;
           return (
             <g key={`white-${octave}-${pitch}`}>
-              <rect x={left} y={1} width={KEY_WIDTH} height={KEY_HEIGHT} fill={KEY_WHITE} stroke={KEY_EDGE} strokeWidth={1} />
+              <rect
+                x={left}
+                y={1}
+                width={KEY_WIDTH}
+                height={KEY_HEIGHT}
+                fill={KEY_WHITE}
+                stroke={KEY_EDGE}
+                strokeWidth={1}
+              />
               {lit.has(octave * 12 + pitch) ? (
-                <circle cx={left + KEY_WIDTH / 2} cy={KEY_HEIGHT - 8} r={3.2} fill={KEY_DOT} />
+                <circle
+                  cx={left + KEY_WIDTH / 2}
+                  cy={KEY_HEIGHT - 8}
+                  r={3.2}
+                  fill={KEY_DOT}
+                />
               ) : null}
             </g>
           );
@@ -172,7 +217,10 @@ const INSTRUMENTS: { value: Instrument; label: string }[] = [
 /** How to play each chord in the song, on guitar or keys. Follows the transposed names. */
 export function ChordDiagrams({ chords }: { chords: string[] }) {
   const [instrument, setInstrument] = useState<Instrument>("guitar");
+  // The diagrams take a screen of their own, so they wait to be asked for.
+  const [open, setOpen] = useState(false);
   if (chords.length === 0) return null;
+  const shown: Instrument = open ? instrument : "none";
 
   return (
     <section aria-label="Chords in this song" className="mt-6">
@@ -180,36 +228,81 @@ export function ChordDiagrams({ chords }: { chords: string[] }) {
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
           Chords in this song
         </h2>
-        <div role="group" aria-label="Show chords as" className="flex rounded-lg border border-zinc-300 bg-white p-0.5 print:hidden">
-          {INSTRUMENTS.map((option) => (
+        {open ? (
+          <div
+            role="group"
+            aria-label="Show chords as"
+            className="flex rounded-lg border border-zinc-300 bg-white p-0.5 print:hidden"
+          >
+            {INSTRUMENTS.filter((option) => option.value !== "none").map(
+              (option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setInstrument(option.value)}
+                  aria-pressed={instrument === option.value}
+                  className={
+                    instrument === option.value
+                      ? "rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-zinc-50"
+                      : "rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
+                  }
+                >
+                  {option.label}
+                </button>
+              ),
+            )}
             <button
-              key={option.value}
               type="button"
-              onClick={() => setInstrument(option.value)}
-              aria-pressed={instrument === option.value}
-              className={
-                instrument === option.value
-                  ? "rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-zinc-50"
-                  : "rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
-              }
+              onClick={() => setOpen(false)}
+              className="rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
             >
-              {option.label}
+              Hide
             </button>
-          ))}
-        </div>
+          </div>
+        ) : null}
       </div>
 
-      {instrument === "none" ? (
-        <ul className="mt-2 flex flex-wrap gap-1.5">
-          {chords.map((chord) => (
-            <li
-              key={chord}
-              className="rounded-md bg-white px-2 py-0.5 font-mono text-[13px] font-semibold text-rose-700 ring-1 ring-zinc-200"
+      {shown === "none" ? (
+        <>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {chords.map((chord) => (
+              <li
+                key={chord}
+                className="rounded-md bg-white px-2 py-0.5 font-mono text-[13px] font-semibold text-rose-700 ring-1 ring-zinc-200"
+              >
+                {chord}
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-expanded={false}
+            className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-dashed border-zinc-300 px-3.5 py-2.5 text-left text-sm text-zinc-600 hover:border-accent hover:text-zinc-900 print:hidden"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className="h-4 w-4 shrink-0 text-accent"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
             >
-              {chord}
-            </li>
-          ))}
-        </ul>
+              <circle cx="10" cy="10" r="7.5" />
+              <path d="M10 9v4.5M10 6.4v.2" strokeLinecap="round" />
+            </svg>
+            <span className="flex-1">
+              Not sure how to play one of these?{" "}
+              <span className="font-semibold text-zinc-900">
+                Show the chord diagrams
+              </span>{" "}
+              for guitar and keys.
+            </span>
+            <span aria-hidden className="text-zinc-400">
+              ▾
+            </span>
+          </button>
+        </>
       ) : (
         <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 print:flex-wrap">
           {chords.map((name) => {
@@ -220,8 +313,10 @@ export function ChordDiagrams({ chords }: { chords: string[] }) {
                 key={name}
                 className="flex shrink-0 flex-col items-center rounded-xl border border-zinc-200 bg-white px-2.5 pb-2 pt-2"
               >
-                <span className="font-mono text-sm font-bold text-rose-700">{name}</span>
-                {chord && instrument === "keys" ? (
+                <span className="font-mono text-sm font-bold text-rose-700">
+                  {name}
+                </span>
+                {chord && shown === "keys" ? (
                   <KeyboardDiagram chord={chord} />
                 ) : chord && shape ? (
                   <GuitarDiagram chord={chord} shape={shape} />
@@ -237,8 +332,11 @@ export function ChordDiagrams({ chords }: { chords: string[] }) {
           })}
         </ul>
       )}
-      {instrument !== "none" && chords.some((name) => parseChord(name)?.exact === false) ? (
-        <p className="mt-1 text-xs text-zinc-500">* Shown as the plain chord it is built on.</p>
+      {shown !== "none" &&
+      chords.some((name) => parseChord(name)?.exact === false) ? (
+        <p className="mt-1 text-xs text-zinc-500">
+          * Shown as the plain chord it is built on.
+        </p>
       ) : null}
     </section>
   );
