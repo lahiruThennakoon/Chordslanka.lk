@@ -1,9 +1,43 @@
 import { alignChordsToLyric } from "@/lib/chord-alignment";
+import { isSectionHeaderLine } from "@/lib/legacy-extraction/parse-monospace-chord-sheet";
 import {
   isChordOnlyPlaceholder,
   isDividerLine,
   type SongLine,
 } from "@/lib/song-content";
+
+type Block =
+  | { kind: "divider" }
+  | { kind: "section"; label: string }
+  | { kind: "bars"; rows: string[] }
+  | { kind: "lyric"; chords: string; lyric: string };
+
+/** Group the flat line list into the things a player sees on the page. */
+function toBlocks(lines: SongLine[]): Block[] {
+  const blocks: Block[] = [];
+  for (const line of lines) {
+    const chords = line.chords ?? "";
+    const hasChords = chords.trim().length > 0;
+    const lyric = isChordOnlyPlaceholder(line.lyric) ? "" : line.lyric;
+
+    if (isDividerLine(line.lyric) && !hasChords) {
+      blocks.push({ kind: "divider" });
+    } else if (!lyric.trim()) {
+      if (!hasChords) continue;
+      // Consecutive bar rows belong to one progression.
+      const last = blocks[blocks.length - 1];
+      if (last?.kind === "bars") last.rows.push(chords);
+      else blocks.push({ kind: "bars", rows: [chords] });
+    } else if (!hasChords && isSectionHeaderLine(lyric)) {
+      blocks.push({ kind: "section", label: lyric.trim() });
+    } else {
+      blocks.push({ kind: "lyric", chords: hasChords ? chords : "", lyric });
+    }
+  }
+  return blocks;
+}
+
+const chordClass = "font-mono font-semibold text-rose-700";
 
 /**
  * Renders a chord sheet the one way it reads correctly: each chord anchored to
@@ -13,53 +47,77 @@ import {
 export function ChordSheet({
   lines,
   className,
+  size = "compact",
 }: {
   lines: SongLine[];
   className?: string;
+  /** "reading" is the public page; "compact" fits the admin preview. */
+  size?: "compact" | "reading";
 }) {
+  const blocks = toBlocks(lines);
+  const text = size === "reading" ? "text-[17px] sm:text-lg" : "text-sm";
+
   return (
-    <div className={`space-y-4 overflow-x-auto text-sm leading-relaxed ${className ?? ""}`}>
-      {lines.map((line, i) => {
-        if (isDividerLine(line.lyric) && !line.chords?.trim()) {
-          return <hr key={i} className="border-zinc-300" />;
+    <div className={`overflow-x-auto font-lyric leading-relaxed ${text} ${className ?? ""}`}>
+      {blocks.map((block, i) => {
+        const first = i === 0;
+
+        if (block.kind === "divider") {
+          return <hr key={i} className="my-6 border-zinc-200" />;
         }
 
-        const chords = line.chords ?? "";
-        const lyric = isChordOnlyPlaceholder(line.lyric) ? "" : line.lyric;
-
-        // Chord-only rows have no lyric to anchor to, so the stored column
-        // spacing is all that positions them.
-        if (!lyric) {
-          return chords.trim() ? (
-            <p
-              key={i}
-              className="w-max min-w-full whitespace-pre font-mono text-emerald-800"
-            >
-              {chords}
-            </p>
-          ) : null;
-        }
-
-        if (!chords.trim()) {
+        if (block.kind === "section") {
           return (
-            <p key={i} className="whitespace-pre-wrap">
-              {lyric}
+            <h3
+              key={i}
+              className={`flex items-center gap-3 font-sans text-[0.7em] font-semibold uppercase tracking-[0.14em] text-zinc-500 ${
+                first ? "" : "mt-8"
+              } mb-3`}
+            >
+              <span>{block.label}</span>
+              <span aria-hidden className="h-px flex-1 bg-zinc-200" />
+            </h3>
+          );
+        }
+
+        if (block.kind === "bars") {
+          // No lyric to anchor to, so the stored column spacing positions these.
+          return (
+            <div
+              key={i}
+              className={`w-max min-w-full rounded-md bg-rose-50/70 px-3 py-2 text-[0.85em] ring-1 ring-rose-100 ${
+                first ? "" : "mt-3"
+              }`}
+            >
+              {block.rows.map((row, j) => (
+                <p key={j} className={`whitespace-pre ${chordClass}`}>
+                  {row}
+                </p>
+              ))}
+            </div>
+          );
+        }
+
+        if (!block.chords) {
+          return (
+            <p key={i} className={`whitespace-pre-wrap text-zinc-900 ${first ? "" : "mt-3"}`}>
+              {block.lyric}
             </p>
           );
         }
 
         return (
-          <div key={i} className="flex w-max min-w-full">
-            {alignChordsToLyric(chords, lyric).map((segment, j) => (
+          <div key={i} className={`flex w-max min-w-full ${first ? "" : "mt-3"}`}>
+            {alignChordsToLyric(block.chords, block.lyric).map((segment, j) => (
               <span key={j} className="flex flex-col">
                 <span
-                  className={`whitespace-pre font-mono text-emerald-800 ${
+                  className={`whitespace-pre text-[0.85em] leading-snug ${chordClass} ${
                     segment.chord ? "pr-3" : ""
                   }`}
                 >
-                  {segment.chord}
+                  {segment.chord || " "}
                 </span>
-                <span className="whitespace-pre">{segment.text}</span>
+                <span className="whitespace-pre text-zinc-900">{segment.text}</span>
               </span>
             ))}
           </div>
