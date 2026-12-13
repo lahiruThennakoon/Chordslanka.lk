@@ -114,3 +114,39 @@ describe("mergePdfTextWithOcr", () => {
     expect(chords!.indexOf("B")).toBeGreaterThan(5);
   });
 });
+
+describe("chord rows the OCR reads as Sinhala noise", () => {
+  const layer = [
+    "CHORUS",
+    "         C         G      E",
+    "වළා තීරයෙන් එහා යකායහේද ය ෝකෙක්",
+    "Am             G        C",
+    "ය ාො ඇයදන් පැතුම් බිඟුන්",
+    "VERSE 1",
+    "F       G         C",
+    "බිදී ය ාෙන් සිතින්..",
+  ].join("\n");
+  const ocr = [
+    "ල් ලූ [සා ගා ණෲ",
+    "වළා තීරයෙන් එහා කොහේද ලොකයක්",
+    "&' ල් ගා ॥ 1: 7 ණෲ ල්",
+    "සොයා ඇඳෙන් පැතුම් බිඟුන්",
+    "බිදී නොයන් සිනින්..",
+  ].join("\n");
+
+  it("keeps every lyric under its own chords", async () => {
+    const { mergePdfTextWithOcr } = await import("./merge-pdf-text-with-ocr");
+    const lines = mergePdfTextWithOcr(layer, ocr).text.split("\n");
+    expect(lines[2]).toBe("වළා තීරයෙන් එහා කොහේද ලොකයක්");
+    expect(lines[4]).toBe("සොයා ඇඳෙන් පැතුම් බිඟුන්");
+    // The layer's whole word wins over the OCR's misread letter.
+    expect(lines[7]).toBe("බිදී නොයන් සිතින්..");
+  });
+
+  it("never borrows a layer word that lost a glyph", async () => {
+    const { patchOcrLine } = await import("./merge-pdf-text-with-ocr");
+    expect(patchOcrLine("සිහිල් සහන් සුසුන් සරින්", "සිහිල් හන් සුසුන් රින්")).toBe(
+      "සිහිල් සහන් සුසුන් සරින්",
+    );
+  });
+});

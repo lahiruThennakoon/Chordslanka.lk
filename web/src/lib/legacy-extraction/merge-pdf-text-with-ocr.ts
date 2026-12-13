@@ -250,6 +250,85 @@ export function reconcileLyricLine(layerLine: string, ocrLine: string): string {
     .join("");
 }
 
+/**
+ * A word cannot start with a vowel sign, so one that does has lost its
+ * consonant. Kombuva signs are left out: a font that merely misnames glyphs
+ * can put one first ("ේරේථො") without having dropped anything.
+ */
+const ORPHAN_SIGN = /(^|\s)[්-ෘෟ]/;
+
+/** Whether the text layer dropped glyphs outright instead of only misnaming them. */
+export function hasOrphanSigns(line: string): boolean {
+  return ORPHAN_SIGN.test(line);
+}
+
+function countLetters(word: string): number {
+  return (word.match(/[අ-ෆ]/g) ?? []).length;
+}
+
+/**
+ * For a layer that drops glyphs the OCR line is the better base. A layer word
+ * is only borrowed where it is whole: same letter count as the OCR's reading,
+ * no kombuva syllable, and no ය that may be a misnamed kombuva.
+ */
+export function patchOcrLine(ocrLine: string, layerLine: string): string {
+  const ocrWords = ocrLine.trim().split(/\s+/).filter(Boolean);
+  const layerWords = layerLine.trim().split(/\s+/).filter(Boolean);
+  const { steps } = align(
+    ocrWords,
+    layerWords,
+    (x, y) => 1 - similarity(x, y),
+    0.7,
+  );
+
+  const out = [...ocrWords];
+  for (const step of steps) {
+    if (step.kind !== "pair") continue;
+    const ocrWord = ocrWords[step.a]!;
+    const layerWord = layerWords[step.b]!;
+    if (KOMBUVA_SIGN.test(layerWord) || KOMBUVA_SIGN.test(ocrWord)) continue;
+    if (layerWord.includes("ය") || hasOrphanSigns(layerWord)) continue;
+    if (countLetters(layerWord) !== countLetters(ocrWord)) continue;
+    if (similarity(layerWord, ocrWord) < 0.5) continue;
+    out[step.a] = layerWord;
+  }
+  return out.join(" ");
+}
+
+const LINE_GAP_COST = 0.45;
+
+/**
+ * Match each lyric line of the text layer to the OCR line that reads the same
+ * row. OCR also turns chord rows into Sinhala-looking noise, and counting
+ * lines instead of comparing them puts every later lyric under the wrong chords.
+ */
+export function pairLyricLines(
+  layerLyrics: readonly string[],
+  ocrLyrics: readonly string[],
+): Map<number, string> {
+  const layerKeys = layerLyrics.map(sinhalaOnly);
+  const ocrKeys = ocrLyrics.map(sinhalaOnly);
+  const { steps } = align(
+    layerKeys.map((_, i) => i),
+    ocrKeys.map((_, j) => j),
+    (i, j) => 1 - similarity(layerKeys[i]!, ocrKeys[j]!),
+    LINE_GAP_COST,
+  );
+
+  const pairs = new Map<number, string>();
+  for (const step of steps) {
+    if (step.kind === "pair") pairs.set(step.a, ocrLyrics[step.b]!);
+  }
+  if (pairs.size * 2 >= layerLyrics.length) return pairs;
+
+  // A font that misnames every letter resembles nothing; go by position.
+  const byPosition = new Map<number, string>();
+  for (let i = 0; i < layerLyrics.length && i < ocrLyrics.length; i++) {
+    byPosition.set(i, ocrLyrics[i]!);
+  }
+  return byPosition;
+}
+
 export type MergeResult = {
   text: string;
   replacedLines: number;
@@ -273,21 +352,31 @@ export function mergePdfTextWithOcr(
     .map(cleanOcrLyricLine)
     .filter((line) => isSinhalaLyricLine(line));
 
-  let cursor = 0;
   let replaced = 0;
   let lyricLines = 0;
 
   const merged = embeddedLines.map((line) => line);
-  const reconcile = textLayerAgreesWithOcr(
-    embeddedLines.filter((line) => isSinhalaLyricLine(line)),
-    ocrLyrics,
-  );
+  const embeddedLyrics = embeddedLines.filter((line) => isSinhalaLyricLine(line));
+  const ocrFor = pairLyricLines(embeddedLyrics, ocrLyrics);
 
+  const pairedLayer: string[] = [];
+  const pairedOcr: string[] = [];
+  for (const [index, ocrLine] of ocrFor) {
+    pairedLayer.push(embeddedLyrics[index]!);
+    pairedOcr.push(ocrLine);
+  }
+  const agrees =
+    pairedLayer.length >= embeddedLyrics.length * 0.8 &&
+    textLayerAgreesWithOcr(pairedLayer, pairedOcr);
+  const lossy = embeddedLyrics.some(hasOrphanSigns);
+  const reconcile = agrees && !lossy;
+
+  let lyricIndex = 0;
   for (let i = 0; i < merged.length; i++) {
     const line = merged[i]!;
     if (!isSinhalaLyricLine(line)) continue;
     lyricLines++;
-    const replacement = ocrLyrics[cursor++];
+    const replacement = ocrFor.get(lyricIndex++);
     if (!replacement) continue;
     replaced++;
 
@@ -295,7 +384,9 @@ export function mergePdfTextWithOcr(
     const before = line.trim();
     const after = reconcile
       ? reconcileLyricLine(before, replacement)
-      : replacement.trim();
+      : agrees
+        ? patchOcrLine(replacement, before)
+        : replacement.trim();
     merged[i] = `${indent}${after}`;
 
     const chordLine = merged[i - 1];
