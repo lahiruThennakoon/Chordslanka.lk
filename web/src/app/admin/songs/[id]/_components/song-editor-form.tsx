@@ -9,6 +9,11 @@ import {
   type SongContent,
   type SongLine,
 } from "@/lib/song-content";
+import { songDetailsErrorText, type SongDetailsError } from "@/lib/song-details";
+import {
+  SongDetailsFields,
+  type SongDetailsFormValue,
+} from "../../_components/song-details-fields";
 import { SongLinesEditor } from "../../_components/song-lines-editor";
 import { saveSongEditorAction } from "../actions";
 import {
@@ -30,7 +35,7 @@ type SongEditorFormProps = {
   contributorName: string | null;
   initialContent: SongContent;
   initialStatus: EditableSongStatus;
-  initialKey: string | null;
+  initialDetails: SongDetailsFormValue;
   sourceExtraction: Omit<SongExtractionPanelProps, "songId" | "onLoadLines"> | null;
 };
 
@@ -41,14 +46,14 @@ export function SongEditorForm({
   contributorName,
   initialContent,
   initialStatus,
-  initialKey,
+  initialDetails,
   sourceExtraction,
 }: SongEditorFormProps) {
   const [lines, setLines] = useState<SongLine[]>(
     initialContent.lines.length > 0 ? initialContent.lines : [{ lyric: "", chords: "" }],
   );
   const [status, setStatus] = useState<EditableSongStatus>(initialStatus);
-  const [keySignature, setKeySignature] = useState(initialKey ?? "");
+  const [details, setDetails] = useState(initialDetails);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +72,7 @@ export function SongEditorForm({
     const result = await saveSongEditorAction(songId, {
       content: content.lines.length > 0 ? content : emptySongContent,
       status,
-      keySignature: keySignature.trim() || undefined,
+      details,
     });
     setSaving(false);
     if (result.ok) {
@@ -82,7 +87,8 @@ export function SongEditorForm({
     setError(
       result.error === "unauthorized"
         ? "Session expired. Sign in again."
-        : "Could not save. Check your content and try again.",
+        : (songDetailsErrorText[result.error as SongDetailsError] ??
+            "Could not save. Check your content and try again."),
     );
   }
 
@@ -133,16 +139,9 @@ export function SongEditorForm({
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium">
-          Key
-          <input
-            value={keySignature}
-            onChange={(e) => setKeySignature(e.target.value)}
-            placeholder="e.g. C"
-            className="mt-1 block w-28 rounded-md border border-zinc-300 px-3 py-2 text-sm"
-          />
-        </label>
       </div>
+
+      <SongDetailsFields value={details} onChange={setDetails} />
 
       <div className="rounded-md border border-zinc-200 bg-white p-4">
         <div className="flex items-baseline justify-between">

@@ -11,6 +11,9 @@ export type AdminSongRow = {
   artistDisplayName: string | null;
   contentJson: unknown;
   keySignature: string | null;
+  beat: string | null;
+  tempoBpm: number | null;
+  capo: number | null;
   updatedAt: Date;
 };
 
@@ -28,6 +31,9 @@ export async function getSongForAdmin(
       artistDisplayName: songs.artistDisplayName,
       contentJson: songs.contentJson,
       keySignature: songs.keySignature,
+      beat: songs.beat,
+      tempoBpm: songs.tempoBpm,
+      capo: songs.capo,
       updatedAt: songs.updatedAt,
     })
     .from(songs)

@@ -6,6 +6,9 @@ export type SongViewProps = {
   title: string;
   artistName: string | null;
   keySignature: string | null;
+  beat?: string | null;
+  tempoBpm?: number | null;
+  capo?: number | null;
   contributorName: string | null;
   lines: SongLine[];
 };
@@ -15,6 +18,9 @@ export function SongView({
   title,
   artistName,
   keySignature,
+  beat,
+  tempoBpm,
+  capo,
   contributorName,
   lines,
 }: SongViewProps) {
@@ -46,7 +52,13 @@ export function SongView({
             Chord sheet coming soon.
           </p>
         ) : (
-          <SongSheet lines={lines} keySignature={keySignature} />
+          <SongSheet
+            lines={lines}
+            keySignature={keySignature}
+            beat={beat ?? null}
+            tempoBpm={tempoBpm ?? null}
+            capo={capo ?? null}
+          />
         )}
 
         {contributorName ? (

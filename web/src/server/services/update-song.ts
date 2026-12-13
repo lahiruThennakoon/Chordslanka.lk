@@ -6,6 +6,11 @@ import {
   type SongContent,
   songContentSchema,
 } from "@/lib/song-content";
+import {
+  parseSongDetails,
+  type SongDetailsError,
+  type SongDetailsInput,
+} from "@/lib/song-details";
 
 const editableStatuses = ["draft", "published", "hidden", "removed"] as const;
 export type EditableSongStatus = (typeof editableStatuses)[number];
@@ -13,12 +18,15 @@ export type EditableSongStatus = (typeof editableStatuses)[number];
 export type UpdateSongInput = {
   content: SongContent;
   status: EditableSongStatus;
-  keySignature?: string | null;
+  details?: SongDetailsInput;
 };
 
 export type UpdateSongResult =
   | { ok: true }
-  | { ok: false; error: "not_found" | "invalid_content" | "invalid_status" };
+  | {
+      ok: false;
+      error: "not_found" | "invalid_content" | "invalid_status" | SongDetailsError;
+    };
 
 export async function updateSong(
   db: Db,
@@ -32,6 +40,9 @@ export async function updateSong(
   if (!contentCheck.success) {
     return { ok: false, error: "invalid_content" };
   }
+
+  const details = parseSongDetails(input.details ?? {});
+  if (!details.ok) return details;
 
   const existing = await db
     .select({ id: songs.id })
@@ -47,7 +58,7 @@ export async function updateSong(
     .set({
       contentJson: parseSongContent(contentCheck.data),
       status: input.status,
-      keySignature: input.keySignature?.trim() || null,
+      ...details.details,
       updatedAt: new Date(),
     })
     .where(eq(songs.id, songId));

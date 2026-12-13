@@ -16,6 +16,7 @@ import {
 } from "@/lib/song-content";
 import { parseMonospaceChordSheet } from "@/lib/legacy-extraction/parse-monospace-chord-sheet";
 import { normalizeExtractedContent } from "@/lib/legacy-extraction/parse-extraction-response";
+import type { SongDetailsInput } from "@/lib/song-details";
 import { runExtractionForSubmission } from "@/server/services/run-extraction-job";
 
 async function requireAdmin() {
@@ -28,7 +29,7 @@ async function requireAdmin() {
 
 export async function saveSongEditorAction(
   songId: string,
-  input: { content: SongContent; status: EditableSongStatus; keySignature?: string },
+  input: { content: SongContent; status: EditableSongStatus; details?: SongDetailsInput },
 ) {
   const { session } = await requireAdmin();
   if (!session) return { ok: false as const, error: "unauthorized" as const };

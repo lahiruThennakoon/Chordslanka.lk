@@ -6,6 +6,11 @@ import { useState } from "react";
 import { ChordSheet } from "@/components/chord-sheet";
 import type { SongLine } from "@/lib/song-content";
 import { parseTypedChordSheet } from "@/lib/typed-chord-sheet";
+import { songDetailsErrorText } from "@/lib/song-details";
+import {
+  emptySongDetailsForm,
+  SongDetailsFields,
+} from "../../_components/song-details-fields";
 import { SongLinesEditor } from "../../_components/song-lines-editor";
 import { createTypedSongAction } from "../actions";
 
@@ -24,6 +29,7 @@ const errorText: Record<string, string> = {
   missing_artist: "Enter an artist.",
   empty_content: "Add at least one line first.",
   invalid_content: "The sheet could not be read. Check it and retry.",
+  ...songDetailsErrorText,
 };
 
 const inputClass =
@@ -34,7 +40,7 @@ export function NewSongForm() {
   const [title, setTitle] = useState("");
   const [artistName, setArtistName] = useState("");
   const [contributorName, setContributorName] = useState("");
-  const [keySignature, setKeySignature] = useState("");
+  const [details, setDetails] = useState(emptySongDetailsForm);
   const [status, setStatus] = useState<"draft" | "published">("draft");
   const [lines, setLines] = useState<SongLine[]>([{ lyric: "", chords: "" }]);
   const [sheet, setSheet] = useState("");
@@ -59,7 +65,7 @@ export function NewSongForm() {
         title,
         artistName,
         contributorName,
-        keySignature,
+        details,
         status,
         content: { version: 1, lines: filled },
       });
@@ -112,15 +118,13 @@ export function NewSongForm() {
             className={inputClass}
           />
         </label>
-        <label className="block text-sm font-medium">
-          Key <span className="font-normal text-zinc-500">(optional)</span>
-          <input
-            value={keySignature}
-            onChange={(e) => setKeySignature(e.target.value)}
-            placeholder="D major"
-            className={inputClass}
-          />
-        </label>
+      </div>
+
+      <div>
+        <SongDetailsFields value={details} onChange={setDetails} />
+        <p className="mt-2 text-xs text-zinc-500">
+          All four are optional. They are shown at the top of the song page.
+        </p>
       </div>
 
       <div className="rounded-md border border-zinc-200 bg-white p-4">

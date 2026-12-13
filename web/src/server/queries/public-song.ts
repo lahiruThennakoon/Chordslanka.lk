@@ -11,6 +11,9 @@ export async function getPublishedSong(db: Db, songId: string) {
       contributorName: songs.contributorName,
       contentJson: songs.contentJson,
       keySignature: songs.keySignature,
+      beat: songs.beat,
+      tempoBpm: songs.tempoBpm,
+      capo: songs.capo,
     })
     .from(songs)
     .where(and(eq(songs.id, songId), eq(songs.status, "published")))
