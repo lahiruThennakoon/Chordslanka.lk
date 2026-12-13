@@ -103,17 +103,20 @@ export function ChordSheet({
           const barLines = toBarLines(block.rows);
           if (barLines) {
             const barsAcross = Math.max(...barLines.map((bars) => bars.length));
+            // A bar is as wide as the longest one needs, not a share of the page.
+            const longest = Math.max(...barLines.flat().map((bar) => bar.length));
+            const barWidth = `${Math.max(5, longest + 3)}ch`;
             return (
               <div
                 key={i}
-                className={`break-inside-avoid space-y-1.5 text-[0.95em] ${first ? "" : "mt-3"}`}
+                className={`break-inside-avoid space-y-1 text-[0.95em] ${first ? "" : "mt-2"}`}
               >
                 {barLines.map((bars, j) => (
                   <div
                     key={j}
                     // One width for every line of the block, so bars line up.
-                    style={{ gridTemplateColumns: `repeat(${barsAcross}, minmax(0, 1fr))` }}
-                    className="grid border-x-2 border-zinc-800"
+                    style={{ gridTemplateColumns: `repeat(${barsAcross}, minmax(0, ${barWidth}))` }}
+                    className="grid w-fit max-w-full border-x-2 border-zinc-800"
                   >
                     {Array.from({ length: barsAcross }, (_, k) => {
                       const bar = bars[k];
@@ -121,7 +124,7 @@ export function ChordSheet({
                       return (
                         <span
                           key={k}
-                          className={`min-w-0 truncate px-2 py-1.5 font-mono sm:px-3 ${
+                          className={`min-w-0 truncate px-2 py-0.5 font-mono ${
                             k > 0 && bar !== undefined ? "border-l border-zinc-200" : ""
                           } ${rest ? "text-zinc-400" : "font-semibold text-rose-700"}`}
                         >
