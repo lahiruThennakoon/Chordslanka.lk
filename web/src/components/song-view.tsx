@@ -5,6 +5,7 @@ import { SongActions, ViewPing } from "@/components/site/song-actions";
 import { SongGrid } from "@/components/site/song-list";
 import { Avatar, KeyBadge } from "@/components/site/tiles";
 import { SongSheet } from "@/components/song-sheet";
+import { capoView } from "@/lib/capo";
 import type { SongLine } from "@/lib/song-content";
 import type { SongCard } from "@/server/queries/catalog";
 
@@ -56,7 +57,13 @@ export function SongView({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-4">
             <span className="print:hidden">
-              <KeyBadge keySignature={keySignature} size="lg" />
+              {/* The key the song sounds in, matching the page's no-capo opening. */}
+              <KeyBadge
+                keySignature={
+                  keySignature ? capoView(keySignature, capo && capo > 0 ? capo : 0, 0, 0).soundingKey : null
+                }
+                size="lg"
+              />
             </span>
             <div className="min-w-0">
               <h1 className="font-lyric text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">

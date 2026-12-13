@@ -7,6 +7,7 @@ import path from "node:path";
 import { eq, isNotNull, sql } from "drizzle-orm";
 import { getDb, type Db } from "../src/db";
 import { persons, songPersons, songs } from "../src/db/schema";
+import { stripCapoNotes } from "../src/lib/capo-notes";
 import { normalizeName } from "../src/lib/normalize-name";
 import { buildSongIndex } from "../src/lib/song-index";
 import {
@@ -104,7 +105,8 @@ function cachedSongs(): { id: string; song: ImportedSong | null }[] {
 }
 
 function songRow(song: ImportedSong) {
-  const content = { version: 1 as const, lines: song.lines };
+  // The old site typed capo advice into the sheet; here the page offers a capo selector.
+  const content = { version: 1 as const, lines: stripCapoNotes(song.lines) };
   const index = buildSongIndex(content, song.keySignature);
   return {
     sourceId: song.sourceId,

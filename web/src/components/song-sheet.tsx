@@ -5,7 +5,8 @@ import { ChordDiagrams } from "@/components/chord-diagrams";
 import { ChordSheet } from "@/components/chord-sheet";
 import { listChords } from "@/lib/chord-token";
 import type { SongLine } from "@/lib/song-content";
-import { keyUsesFlats, transposeChordRow, transposeKeyLabel } from "@/lib/transpose";
+import { capoFrets, capoView } from "@/lib/capo";
+import { transposeChordRow } from "@/lib/transpose";
 
 const DEFAULT_FONT_PX = 17;
 const MIN_FONT_PX = 12;
@@ -37,6 +38,9 @@ export function SongSheet({
   capo: number | null;
 }) {
   const [semitones, setSemitones] = useState(0);
+  // The page opens without a capo, showing the chords as they sound.
+  const [capoFret, setCapoFret] = useState(0);
+  const writtenCapo = capo && capo > 0 ? capo : 0;
   const [fontPx, setFontPx] = useState(DEFAULT_FONT_PX);
   const [columns, setColumns] = useState(false);
   const [scrolling, setScrolling] = useState(false);
@@ -52,20 +56,21 @@ export function SongSheet({
     () => keySignature ?? listChords(lines.map((line) => line.chords ?? ""))[0] ?? "",
     [keySignature, lines],
   );
-  // Spell the new key the way players write it: Bb in F, not A#.
-  const flats = keyUsesFlats(transposeKeyLabel(originalKey, semitones));
-  const keyLabel = transposeKeyLabel(originalKey, semitones, flats) || "—";
+  // Keys are spelled the way players write them: Bb in F, not A#.
+  const view = capoView(originalKey, writtenCapo, semitones, capoFret);
+  const keyLabel = view.soundingKey || "—";
+  const { chordShift, flats } = view;
 
   const shown = useMemo(
     () =>
-      semitones === 0
+      chordShift % 12 === 0
         ? lines
         : lines.map((line) =>
             line.chords
-              ? { ...line, chords: transposeChordRow(line.chords, semitones, flats) }
+              ? { ...line, chords: transposeChordRow(line.chords, chordShift, flats) }
               : line,
           ),
-    [lines, semitones, flats],
+    [lines, chordShift, flats],
   );
   const chords = useMemo(
     () => listChords(shown.map((line) => line.chords ?? "")),
@@ -124,14 +129,31 @@ export function SongSheet({
             <dd className="mt-0.5 font-mono font-semibold text-zinc-900">{beat}</dd>
           </div>
         ) : null}
-        {capo ? (
-          <div className={statClass}>
-            <dt className={labelClass}>Capo</dt>
-            <dd className="mt-0.5 font-semibold text-zinc-900">
-              <span className="font-normal text-zinc-500">Fret</span> {capo}
-            </dd>
-          </div>
-        ) : null}
+        <div className={statClass}>
+          <dt className={labelClass}>
+            <label htmlFor="capo-fret">Capo</label>
+          </dt>
+          <dd className="mt-0.5 flex flex-wrap items-center gap-x-3">
+            <select
+              id="capo-fret"
+              value={capoFret}
+              onChange={(event) => setCapoFret(Number(event.target.value))}
+              className="-ml-1 cursor-pointer rounded-md bg-transparent py-0.5 pl-1 pr-1 font-semibold text-zinc-900 outline-none hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-rose-600"
+            >
+              {capoFrets(writtenCapo).map((fret) => (
+                <option key={fret} value={fret} className="bg-white text-zinc-900">
+                  {fret === 0 ? "No capo" : `Fret ${fret}`}
+                  {fret > 0 && fret === writtenCapo ? " (suggested)" : ""}
+                </option>
+              ))}
+            </select>
+            {capoFret > 0 ? (
+              <span className="text-zinc-600">
+                play <span className="font-mono font-semibold text-rose-700">{view.shapeKey}</span> shapes
+              </span>
+            ) : null}
+          </dd>
+        </div>
       </dl>
 
       <ChordDiagrams chords={chords} />
