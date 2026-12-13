@@ -14,6 +14,7 @@ import {
   SongDetailsFields,
   type SongDetailsFormValue,
 } from "../../_components/song-details-fields";
+import { PasteSheetPanel } from "../../_components/paste-sheet-panel";
 import { SongLinesEditor } from "../../_components/song-lines-editor";
 import { saveSongEditorAction } from "../actions";
 import {
@@ -165,6 +166,8 @@ export function SongEditorForm({
           </>
         ) : null}
       </div>
+
+      <PasteSheetPanel lines={lines} onChange={setLines} />
 
       <SongLinesEditor lines={lines} onChange={setLines} />
 

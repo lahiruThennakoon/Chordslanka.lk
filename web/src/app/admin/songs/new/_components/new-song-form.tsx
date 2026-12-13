@@ -5,23 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChordSheet } from "@/components/chord-sheet";
 import type { SongLine } from "@/lib/song-content";
-import { parseTypedChordSheet } from "@/lib/typed-chord-sheet";
 import { songDetailsErrorText } from "@/lib/song-details";
 import {
   emptySongDetailsForm,
   SongDetailsFields,
 } from "../../_components/song-details-fields";
+import { PasteSheetPanel } from "../../_components/paste-sheet-panel";
 import { SongLinesEditor } from "../../_components/song-lines-editor";
 import { createTypedSongAction } from "../actions";
-
-const EXAMPLE = `CHORUS
-        C         G      E
-වළා තීරයෙන් එහා කොහේද ලෝකයක්
-Am             G        C
-සොයා ඇඳෙන් පැතුම් බිඟුන්
-
-INTER
-| G | - | Am | - | G | - | C | - |`;
 
 const errorText: Record<string, string> = {
   unauthorized: "You are signed out. Sign in again and retry.",
@@ -43,19 +34,10 @@ export function NewSongForm() {
   const [details, setDetails] = useState(emptySongDetailsForm);
   const [status, setStatus] = useState<"draft" | "published">("draft");
   const [lines, setLines] = useState<SongLine[]>([{ lyric: "", chords: "" }]);
-  const [sheet, setSheet] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const filled = lines.filter((l) => l.lyric.trim() || (l.chords?.trim() ?? ""));
-  const pasted = parseTypedChordSheet(sheet).lines;
-
-  function loadPastedSheet(mode: "replace" | "append") {
-    if (pasted.length === 0) return;
-    setLines(mode === "append" ? [...filled, ...pasted] : pasted);
-    setSheet("");
-  }
-
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
@@ -127,50 +109,7 @@ export function NewSongForm() {
         </p>
       </div>
 
-      <div className="rounded-md border border-zinc-200 bg-white p-4">
-        <label className="block text-sm font-medium">
-          Paste a whole sheet <span className="font-normal text-zinc-500">(optional)</span>
-          <span className="mt-1 block text-xs font-normal text-zinc-500">
-            Each chord row on the line above its lyric. Section names (INTRO,
-            CHORUS, VERSE 1) and bar rows go on their own lines; a line of
-            three dashes (---) becomes a section break. Then load it into the
-            lines below to edit.
-          </span>
-          <textarea
-            value={sheet}
-            onChange={(e) => setSheet(e.target.value)}
-            placeholder={EXAMPLE}
-            rows={8}
-            spellCheck={false}
-            className={`${inputClass} whitespace-pre font-mono leading-relaxed`}
-          />
-        </label>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => loadPastedSheet("replace")}
-            disabled={pasted.length === 0}
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-50"
-          >
-            {filled.length > 0 ? "Replace lines with this sheet" : "Load into lines"}
-          </button>
-          {filled.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => loadPastedSheet("append")}
-              disabled={pasted.length === 0}
-              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-50"
-            >
-              Add after existing lines
-            </button>
-          ) : null}
-          {pasted.length > 0 ? (
-            <span className="text-xs text-zinc-500">
-              {pasted.length} {pasted.length === 1 ? "line" : "lines"} read
-            </span>
-          ) : null}
-        </div>
-      </div>
+      <PasteSheetPanel lines={lines} onChange={setLines} />
 
       <div className="rounded-md border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-medium">Preview</h2>
