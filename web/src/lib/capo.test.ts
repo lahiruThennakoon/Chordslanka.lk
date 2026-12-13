@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { capoFretFor, capoFrets, capoView, chordEase, easyCapoFret, soundingKeyOf } from "./capo";
+import {
+  capoFretFor,
+  capoFrets,
+  capoView,
+  chordEase,
+  easyCapoFret,
+  fretForShapeFamily,
+  shapeFamilyOf,
+  soundingKeyOf,
+} from "./capo";
 
 describe("capoView", () => {
   it("shows the sounding chords when a capo sheet is played without one", () => {
@@ -86,5 +95,25 @@ describe("capoFretFor and soundingKeyOf", () => {
     expect(soundingKeyOf("Em", 1)).toBe("Fm");
     expect(soundingKeyOf("G", null)).toBe("G");
     expect(soundingKeyOf(null, 3)).toBeNull();
+  });
+});
+
+describe("shape families", () => {
+  it("treats a minor key and its relative major as one family of shapes", () => {
+    expect(shapeFamilyOf("Am")).toBe(0);
+    expect(shapeFamilyOf("C")).toBe(0);
+    expect(shapeFamilyOf("C Major")).toBe(0);
+    expect(shapeFamilyOf("Em")).toBe(7);
+    expect(shapeFamilyOf("G")).toBe(7);
+    expect(shapeFamilyOf("")).toBeNull();
+  });
+
+  it("finds the fret that gives a song the player's shapes", () => {
+    // Am shapes for a song in Dm: capo on the fifth fret.
+    expect(fretForShapeFamily("Dm", shapeFamilyOf("Am")!)).toBe(5);
+    // The same family for a major song means C shapes: Eb needs the third fret.
+    expect(fretForShapeFamily("Eb Major", shapeFamilyOf("Am")!)).toBe(3);
+    expect(fretForShapeFamily("Am", shapeFamilyOf("Am")!)).toBe(0);
+    expect(fretForShapeFamily("", 0)).toBeNull();
   });
 });

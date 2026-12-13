@@ -43,14 +43,17 @@ export function capoView(
   };
 }
 
-/** The capo positions to offer, always including the one the sheet was written with. */
-export function capoFrets(writtenCapo: number): number[] {
-  const top = Math.max(MAX_CAPO_FRET, Math.min(writtenCapo, 11));
+/** The capo positions to offer, always including the one in use and the one the sheet was written with. */
+export function capoFrets(writtenCapo: number, currentFret = 0): number[] {
+  const top = Math.max(MAX_CAPO_FRET, Math.min(Math.max(writtenCapo, currentFret), 11));
   return Array.from({ length: top + 1 }, (_, fret) => fret);
 }
 
-/** How a player wants the chords: as written, at the easiest capo, with no capo, or at a fret they picked. */
-export type CapoMode = "original" | "easy" | "none" | "custom";
+/**
+ * How a player wants the chords: as written, at the easiest capo, with no
+ * capo, in the shapes they have said they like, or at a fret they picked.
+ */
+export type CapoMode = "original" | "easy" | "none" | "shapes" | "custom";
 
 /** Open-position shapes, by suffix, for each root that has one. 1 is easy; a half is playable but awkward. */
 const OPEN_SHAPES: Record<string, Record<string, number>> = {
@@ -112,4 +115,37 @@ export function capoFretFor(mode: CapoMode, writtenCapo: number, easyFret: numbe
 export function soundingKeyOf(keySignature: string | null, capo: number | null): string | null {
   if (!keySignature) return null;
   return capo && capo > 0 ? capoView(keySignature, capo, 0, 0).soundingKey : keySignature;
+}
+
+const PITCH: Record<string, number> = {
+  C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6,
+  G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
+};
+
+/** The root and mode of a key label such as "Dm", "F# minor" or "G Major". */
+function keyParts(label: string): { pitch: number; minor: boolean } | null {
+  const match = /^\s*([A-G][#b]?)\s*(m(?!aj))?/i.exec(label);
+  if (!match) return null;
+  const root = match[1]!.charAt(0).toUpperCase() + match[1]!.slice(1);
+  const pitch = PITCH[root];
+  return pitch === undefined ? null : { pitch, minor: Boolean(match[2]) };
+}
+
+/**
+ * The family of shapes a key is played with, as the pitch of its major key.
+ * Am and C share one set of chord shapes, so both give the same family; a
+ * player who likes one is at home in the other.
+ */
+export function shapeFamilyOf(shapeKey: string): number | null {
+  const key = keyParts(shapeKey);
+  if (!key) return null;
+  return key.minor ? (key.pitch + 3) % 12 : key.pitch;
+}
+
+/** The capo fret that lets a song sounding in this key be played with a family of shapes. */
+export function fretForShapeFamily(soundingKey: string, family: number): number | null {
+  const key = keyParts(soundingKey);
+  if (!key) return null;
+  const shapeRoot = key.minor ? (family + 9) % 12 : family;
+  return (key.pitch - shapeRoot + 12) % 12;
 }

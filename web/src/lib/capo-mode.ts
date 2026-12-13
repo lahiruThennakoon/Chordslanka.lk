@@ -3,7 +3,8 @@ import type { CapoMode } from "@/lib/capo";
 
 const STORAGE_KEY = "chordslanka:capo-mode";
 /** A fret picked by hand belongs to one song, so only these are remembered. */
-const REMEMBERED: readonly CapoMode[] = ["original", "easy", "none"];
+const REMEMBERED: readonly CapoMode[] = ["original", "easy", "none", "shapes"];
+const FAMILY_KEY = "chordslanka:capo-shapes";
 
 const listeners = new Set<() => void>();
 
@@ -37,6 +38,36 @@ export function saveCapoMode(mode: CapoMode): void {
     // The choice then lasts for this page only.
   }
   listeners.forEach((listener) => listener());
+}
+
+export function parseShapeFamily(raw: string | null): number | null {
+  if (raw === null || !/^\d{1,2}$/.test(raw)) return null;
+  const family = Number(raw);
+  return family >= 0 && family <= 11 ? family : null;
+}
+
+function readFamily(): number | null {
+  try {
+    return parseShapeFamily(window.localStorage.getItem(FAMILY_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/** Remember the shapes this player likes, and use them from now on. */
+export function saveShapeFamily(family: number): void {
+  try {
+    window.localStorage.setItem(FAMILY_KEY, String(family));
+  } catch {
+    // Without storage there is nothing to come back to.
+    return;
+  }
+  saveCapoMode("shapes");
+}
+
+/** The player's own shapes, if they have chosen any. */
+export function useSavedShapeFamily(): number | null {
+  return useSyncExternalStore(subscribe, readFamily, () => null);
 }
 
 /** The remembered mode. "original" on the server, corrected once live. */
