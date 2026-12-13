@@ -1,4 +1,4 @@
-import type { SongContent, SongLine } from "@/lib/song-content";
+import { isDividerLine, type SongContent, type SongLine } from "@/lib/song-content";
 
 const SINHALA = /[\u0D80-\u0DFF]/;
 
@@ -6,7 +6,8 @@ const NOISE_LINE =
   /^(here(?:'s| is)|below is|transcription|the chord sheet|output:)/i;
 
 export function stripTranscriptFences(text: string): string {
-  let t = text.trim();
+  // Keep the first row's indent: it positions that row's chords.
+  let t = text.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
   const fenced = t.match(/```(?:text)?\s*([\s\S]*?)```/i);
   if (fenced?.[1]) t = fenced[1].trimEnd();
   else if (t.startsWith("```")) {
@@ -66,7 +67,16 @@ export function isLyricLine(line: string): boolean {
   return SINHALA.test(line);
 }
 
-export function parseMonospaceChordSheet(raw: string): SongContent {
+export function parseMonospaceChordSheet(
+  raw: string,
+  options: {
+    /**
+     * A person typed this, so any row under a chord row is its lyric, Sinhala
+     * or not. OCR text keeps the stricter rule: its stray rows are noise.
+     */
+    typed?: boolean;
+  } = {},
+): SongContent {
   const text = stripTranscriptFences(raw);
   const physicalLines = text.split(/\r?\n/);
 
@@ -96,7 +106,7 @@ export function parseMonospaceChordSheet(raw: string): SongContent {
       pendingChords = line.replace(/\s+$/, "");
       continue;
     }
-    if (isLyricLine(line)) {
+    if (isLyricLine(line) || (options.typed && pendingChords !== undefined && !isDividerLine(trimmed))) {
       result.push({
         chords: pendingChords?.trimEnd() || pendingChords,
         lyric: trimmed,

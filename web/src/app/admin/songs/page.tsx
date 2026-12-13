@@ -20,16 +20,28 @@ export default async function AdminSongsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Songs</h1>
-        <p className="text-sm text-zinc-600">
-          Up to {songs.length} most recently updated — open a row to edit.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Songs</h1>
+          <p className="text-sm text-zinc-600">
+            Up to {songs.length} most recently updated — open a row to edit.
+          </p>
+        </div>
+        <Link
+          href="/admin/songs/new"
+          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+        >
+          New song
+        </Link>
       </div>
 
       {songs.length === 0 ? (
         <div className="rounded-md border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500">
-          No songs yet. Approve a submission from the{" "}
+          No songs yet.{" "}
+          <Link href="/admin/songs/new" className="text-zinc-800 underline">
+            Type one in
+          </Link>{" "}
+          or approve a submission from the{" "}
           <Link href="/admin/queue" className="text-zinc-800 underline">
             review queue
           </Link>

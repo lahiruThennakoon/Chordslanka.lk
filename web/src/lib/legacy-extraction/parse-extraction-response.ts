@@ -40,7 +40,8 @@ export function normalizeExtractedContent(content: SongContent): SongContent {
     lines: content.lines
       .map((line) => ({
         lyric: line.lyric.trim(),
-        chords: line.chords?.trim() || undefined,
+        // Leading spaces place the first chord over its syllable.
+        chords: line.chords?.trim() ? line.chords.trimEnd() : undefined,
       }))
       .filter((line) => {
         if (PLACEHOLDER_LYRIC.test(line.lyric)) return false;

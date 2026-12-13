@@ -1,14 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import {
-  extractionJobs,
-  persons,
-  songPersons,
-  songs,
-  submissions,
-} from "@/db/schema";
+import { extractionJobs, songs, submissions } from "@/db/schema";
 import { emptySongContent, parseSongContent, type SongContent } from "@/lib/song-content";
-import { normalizeName } from "@/lib/normalize-name";
+import { linkSongArtist } from "./link-song-artist";
 import { findPublishedDuplicate } from "./duplicate-warning";
 
 export type ApproveResult =
@@ -75,41 +69,7 @@ export async function approveSubmission(
     })
     .returning({ id: songs.id });
 
-  const normalized = normalizeName(submission.artistName);
-  const existingArtistRows = await db
-    .select()
-    .from(persons)
-    .where(
-      and(eq(persons.normalizedName, normalized), eq(persons.role, "artist")),
-    )
-    .limit(1);
-  const existingArtist = existingArtistRows[0];
-
-  let personId: string;
-  if (!existingArtist) {
-    const [created] = await db
-      .insert(persons)
-      .values({
-        displayName: submission.artistName.trim(),
-        normalizedName: normalized,
-        role: "artist",
-        songCount: 1,
-      })
-      .returning({ id: persons.id });
-    personId = created.id;
-  } else {
-    await db
-      .update(persons)
-      .set({ songCount: existingArtist.songCount + 1 })
-      .where(eq(persons.id, existingArtist.id));
-    personId = existingArtist.id;
-  }
-
-  await db.insert(songPersons).values({
-    songId: song.id,
-    personId,
-    role: "artist",
-  });
+  await linkSongArtist(db, song.id, submission.artistName);
 
   await db
     .update(submissions)
