@@ -1,4 +1,5 @@
 import { alignChordsToLyric } from "@/lib/chord-alignment";
+import { BARS_PER_LINE, toBarLines } from "@/lib/bar-rows";
 import { isSectionHeaderLine } from "@/lib/legacy-extraction/parse-monospace-chord-sheet";
 import {
   isChordOnlyPlaceholder,
@@ -98,16 +99,43 @@ export function ChordSheet({
         }
 
         if (block.kind === "bars") {
-          // No lyric to anchor to, so the stored column spacing positions these.
+          const barLines = toBarLines(block.rows);
+          if (barLines) {
+            return (
+              <div
+                key={i}
+                className={`break-inside-avoid space-y-1.5 text-[0.85em] ${first ? "" : "mt-3"}`}
+              >
+                {barLines.map((bars, j) => (
+                  <div
+                    key={j}
+                    className="grid grid-cols-4 border-x-2 border-zinc-800"
+                  >
+                    {Array.from({ length: BARS_PER_LINE }, (_, k) => {
+                      const bar = bars[k];
+                      const rest = bar !== undefined && /^[-–—.%]*$/.test(bar);
+                      return (
+                        <span
+                          key={k}
+                          className={`min-w-0 truncate px-3 py-1.5 font-mono ${
+                            k > 0 && bar !== undefined ? "border-l border-zinc-200" : ""
+                          } ${rest ? "text-zinc-400" : "font-semibold text-rose-700"}`}
+                        >
+                          {bar === undefined ? " " : bar || "-"}
+                        </span>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          // Not a bar progression, so the stored column spacing positions these.
           return (
-            <div
-              key={i}
-              className={`w-max min-w-full break-inside-avoid rounded-md bg-rose-50/70 px-3 py-2 text-[0.85em] ring-1 ring-rose-100 ${
-                first ? "" : "mt-3"
-              }`}
-            >
+            <div key={i} className={`w-max min-w-full break-inside-avoid ${first ? "" : "mt-3"}`}>
               {block.rows.map((row, j) => (
-                <p key={j} className={`whitespace-pre ${chordClass}`}>
+                <p key={j} className={`whitespace-pre text-[0.85em] ${chordClass}`}>
                   {row}
                 </p>
               ))}
