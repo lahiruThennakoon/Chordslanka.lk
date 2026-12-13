@@ -1,3 +1,4 @@
+import { isChordRow } from "@/lib/chord-token";
 import { isDividerLine, type SongContent, type SongLine } from "@/lib/song-content";
 
 const SINHALA = /[\u0D80-\u0DFF]/;
@@ -57,10 +58,7 @@ export function isBarOrChordLine(line: string): boolean {
   if (!t) return false;
   if (isSectionHeaderLine(t)) return false;
   if (t.includes("|")) return true;
-  const compact = t.replace(/\s/g, "");
-  if (!compact) return false;
-  if (!/^[A-Za-z0-9#b/|+\-–—]+$/.test(compact)) return false;
-  return /[A-G][#b]?|Bb|Eb|Ab|Gb|Db/.test(t);
+  return isChordRow(t);
 }
 
 export function isLyricLine(line: string): boolean {

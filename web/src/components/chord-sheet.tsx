@@ -54,7 +54,11 @@ export function ChordSheet({
   /** "reading" is the public page; "compact" fits the admin preview. */
   size?: "compact" | "reading";
 }) {
-  const blocks = toBlocks(lines);
+  const blocks = toBlocks(lines).filter(
+    (block, i, all) =>
+      block.kind !== "divider" ||
+      (all[i - 1]?.kind !== "section" && all[i + 1]?.kind !== "section"),
+  );
   const text = size === "reading" ? "text-[17px] sm:text-lg" : "text-sm";
 
   return (

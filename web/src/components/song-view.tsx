@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChordSheet } from "@/components/chord-sheet";
+import { listChords } from "@/lib/chord-token";
 import type { SongLine } from "@/lib/song-content";
 
 export type SongViewProps = {
@@ -10,17 +11,6 @@ export type SongViewProps = {
   lines: SongLine[];
 };
 
-/** Every distinct chord in the song, in the order it first appears. */
-function chordsUsed(lines: SongLine[]): string[] {
-  const seen = new Set<string>();
-  for (const line of lines) {
-    for (const token of (line.chords ?? "").split(/[\s|/]+/)) {
-      if (/^[A-G][#b]?[A-Za-z0-9#+]*$/.test(token)) seen.add(token);
-    }
-  }
-  return [...seen];
-}
-
 /** The public song page, kept apart from the data loading so it can be previewed. */
 export function SongView({
   title,
@@ -29,7 +19,7 @@ export function SongView({
   contributorName,
   lines,
 }: SongViewProps) {
-  const chords = chordsUsed(lines);
+  const chords = listChords(lines.map((line) => line.chords ?? ""));
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-zinc-50 text-zinc-900">

@@ -35,3 +35,22 @@ describe("parseTypedChordSheet", () => {
     expect(lines[0]?.chords).toBe("    C");
   });
 });
+
+describe("lyrics in Latin letters next to chord rows", () => {
+  it("never files a lyric as a chord row because it contains A to G", () => {
+    const { lines } = parseTypedChordSheet(
+      [
+        "C        G     D",
+        "Eya mata hodin daane",
+        "D",
+        "Guru paata handawe",
+        "numbe ruwa mawe nam",
+      ].join("\n"),
+    );
+    expect(lines).toEqual([
+      { chords: "C        G     D", lyric: "Eya mata hodin daane" },
+      { chords: "D", lyric: "Guru paata handawe" },
+      { lyric: "numbe ruwa mawe nam" },
+    ]);
+  });
+});
