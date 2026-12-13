@@ -147,7 +147,8 @@ async function writeSongs(db: Db, imported: ImportedSong[]): Promise<number> {
           title: sql`excluded.title`,
           status: sql`excluded.status`,
           source: sql`excluded.source`,
-          contributorName: sql`excluded.contributor_name`,
+          // The contributor is not refreshed: it is set by hand on this site,
+          // and a re-import must not put the old site's name back.
           artistDisplayName: sql`excluded.artist_display_name`,
           contentJson: sql`excluded.content_json`,
           keySignature: sql`excluded.key_signature`,
