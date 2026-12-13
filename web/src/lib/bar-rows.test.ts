@@ -19,6 +19,18 @@ describe("splitBars", () => {
   });
 });
 
+describe("the BAR marker", () => {
+  it("turns a plain chord row into one bar per chord", () => {
+    expect(splitBars("G D C D G BAR")).toEqual(["G", "D", "C", "D", "G"]);
+    expect(splitBars("G   D   C  bar")).toEqual(["G", "D", "C"]);
+    expect(toBarLines(["G D C D G BAR"])).toEqual([["G", "D", "C", "D", "G"]]);
+  });
+
+  it("is not needed, and does no harm, on a row with bar lines", () => {
+    expect(splitBars("| G | - | BAR")).toEqual(["G", "-"]);
+  });
+});
+
 describe("toBarLines", () => {
   it("breaks eight bars into two lines of four", () => {
     expect(toBarLines(["|Am | - | C | - |Am | - | C | - |", "| F |Am | G |Am |"])).toEqual([

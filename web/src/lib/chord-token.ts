@@ -9,13 +9,27 @@ export function isChordName(token: string): boolean {
 /** The marks that sit between chords in a progression: "-", "/", "x2", "(x2)", "N.C.". */
 const FILLER = /^(?:[-–—/.%]+|\(?x\d+\)?|\(?\d+x\)?|N\.?C\.?)$/i;
 
+const BAR_MARKER = /\s+bar\s*$/i;
+
+/**
+ * Writing BAR after a chord row ("G D C D G BAR") asks for it to be drawn as
+ * bars, one chord to a bar, without typing the bar lines.
+ */
+export function hasBarMarker(row: string): boolean {
+  return BAR_MARKER.test(row);
+}
+
+export function stripBarMarker(row: string): string {
+  return row.replace(BAR_MARKER, "");
+}
+
 /**
  * Whether a row holds nothing but chords. Every word must be a chord, so a
  * lyric typed in Latin letters ("Eya mata hodin daane") is never mistaken for
  * one just because it contains a letter from A to G.
  */
 export function isChordRow(line: string): boolean {
-  const tokens = line.split(/[\s|]+/).filter(Boolean);
+  const tokens = stripBarMarker(line).split(/[\s|]+/).filter(Boolean);
   let chords = 0;
   for (const token of tokens) {
     const parts = token.split("/").filter(Boolean);

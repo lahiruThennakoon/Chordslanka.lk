@@ -54,3 +54,16 @@ describe("lyrics in Latin letters next to chord rows", () => {
     ]);
   });
 });
+
+describe("a chord row marked BAR", () => {
+  it("is kept as a progression and never takes the lyric under it", () => {
+    const { lines } = parseTypedChordSheet(
+      ["INTRO", "G D C D G BAR", "C   G", "Numba sitha sathutin nam"].join("\n"),
+    );
+    expect(lines).toEqual([
+      { lyric: "INTRO" },
+      { chords: "G D C D G BAR", lyric: "—" },
+      { chords: "C   G", lyric: "Numba sitha sathutin nam" },
+    ]);
+  });
+});

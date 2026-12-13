@@ -1,4 +1,4 @@
-import { isChordRow } from "@/lib/chord-token";
+import { hasBarMarker, isChordRow } from "@/lib/chord-token";
 import { isDividerLine, type SongContent, type SongLine } from "@/lib/song-content";
 
 const SINHALA = /[\u0D80-\u0DFF]/;
@@ -46,6 +46,8 @@ export function isSectionHeaderLine(line: string): boolean {
   const t = line.trim();
   if (!t || SINHALA.test(t)) return false;
   if (/^(INTRO|INTER|VERSE|CHORUS|OUTRO)\b/i.test(t)) return true;
+  // "G D C D G BAR" is all capitals too, but it is a progression.
+  if (isChordRow(t)) return false;
   if (/^[A-Z0-9][A-Z0-9 &/]+$/i.test(t) && t.length <= 48 && !t.includes("|")) {
     return /[A-Z]{2,}/.test(t);
   }
@@ -102,6 +104,8 @@ export function parseMonospaceChordSheet(
     if (isBarOrChordLine(line)) {
       flushChordOnly();
       pendingChords = line.replace(/\s+$/, "");
+      // A row marked BAR is a progression: it never sits over a lyric.
+      if (hasBarMarker(line)) flushChordOnly();
       continue;
     }
     if (isLyricLine(line) || (options.typed && pendingChords !== undefined && !isDividerLine(trimmed))) {

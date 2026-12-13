@@ -1,5 +1,6 @@
 import { alignChordsToLyric } from "@/lib/chord-alignment";
-import { BARS_PER_LINE, toBarLines } from "@/lib/bar-rows";
+import { toBarLines } from "@/lib/bar-rows";
+import { stripBarMarker } from "@/lib/chord-token";
 import { isSectionHeaderLine } from "@/lib/legacy-extraction/parse-monospace-chord-sheet";
 import {
   isChordOnlyPlaceholder,
@@ -101,6 +102,7 @@ export function ChordSheet({
         if (block.kind === "bars") {
           const barLines = toBarLines(block.rows);
           if (barLines) {
+            const barsAcross = Math.max(...barLines.map((bars) => bars.length));
             return (
               <div
                 key={i}
@@ -109,15 +111,17 @@ export function ChordSheet({
                 {barLines.map((bars, j) => (
                   <div
                     key={j}
-                    className="grid grid-cols-4 border-x-2 border-zinc-800"
+                    // One width for every line of the block, so bars line up.
+                    style={{ gridTemplateColumns: `repeat(${barsAcross}, minmax(0, 1fr))` }}
+                    className="grid border-x-2 border-zinc-800"
                   >
-                    {Array.from({ length: BARS_PER_LINE }, (_, k) => {
+                    {Array.from({ length: barsAcross }, (_, k) => {
                       const bar = bars[k];
                       const rest = bar !== undefined && /^[-–—.%]*$/.test(bar);
                       return (
                         <span
                           key={k}
-                          className={`min-w-0 truncate px-3 py-1.5 font-mono ${
+                          className={`min-w-0 truncate px-2 py-1.5 font-mono sm:px-3 ${
                             k > 0 && bar !== undefined ? "border-l border-zinc-200" : ""
                           } ${rest ? "text-zinc-400" : "font-semibold text-rose-700"}`}
                         >
@@ -136,7 +140,7 @@ export function ChordSheet({
             <div key={i} className={`w-max min-w-full break-inside-avoid ${first ? "" : "mt-3"}`}>
               {block.rows.map((row, j) => (
                 <p key={j} className={`whitespace-pre text-[0.85em] ${chordClass}`}>
-                  {row}
+                  {stripBarMarker(row)}
                 </p>
               ))}
             </div>
