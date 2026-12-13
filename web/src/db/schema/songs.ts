@@ -4,6 +4,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { songSourceEnum, songStatusEnum } from "./enums";
@@ -12,6 +13,9 @@ export const defaultContentJson = { version: 1, lines: [] } as const;
 
 export const songs = pgTable("songs", {
   id: uuid("id").defaultRandom().primaryKey(),
+  /** Identifier on the site a song was imported from, so a re-import updates
+   *  the same row instead of adding a second copy. Null for songs typed here. */
+  sourceId: text("source_id"),
   title: text("title").notNull(),
   status: songStatusEnum("status").notNull().default("draft"),
   source: songSourceEnum("source").notNull(),
@@ -39,4 +43,4 @@ export const songs = pgTable("songs", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
-});
+}, (table) => [uniqueIndex("songs_source_id_uidx").on(table.sourceId)]);

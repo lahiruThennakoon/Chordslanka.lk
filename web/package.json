@@ -15,7 +15,8 @@
     "seed:admin": "tsx scripts/seed-admin.ts",
     "seed:pending": "tsx scripts/seed-pending-submission.ts",
     "prepare:vercel-env": "tsx scripts/prepare-vercel-env.ts",
-    "legacy:extract": "tsx scripts/legacy-extract.ts"
+    "legacy:extract": "tsx scripts/legacy-extract.ts",
+    "import:chordslankalk": "tsx scripts/import-chordslankalk.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

@@ -45,3 +45,6 @@ next-env.d.ts
 # local extraction diagnostics
 /.diagnose
 /.cache
+
+# downloaded pages for the chordslankalk import
+/.scrape
