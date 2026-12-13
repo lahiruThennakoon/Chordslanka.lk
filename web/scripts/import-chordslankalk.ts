@@ -4,15 +4,15 @@ loadWebEnv();
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, isNotNull, sql } from "drizzle-orm";
 import { getDb, type Db } from "../src/db";
-import { songs } from "../src/db/schema";
+import { persons, songPersons, songs } from "../src/db/schema";
+import { normalizeName } from "../src/lib/normalize-name";
 import { buildSongIndex } from "../src/lib/song-index";
 import {
   parseChordslankalkSong,
   type ImportedSong,
 } from "../src/lib/site-import/parse-chordslankalk";
-import { linkSongArtist } from "../src/server/services/link-song-artist";
 
 const ORIGIN = "https://chordslankalk.com";
 const SITEMAP = `${ORIGIN}/sitemap.xml`;
@@ -20,6 +20,9 @@ const CACHE = path.join(process.cwd(), ".scrape", "pages");
 /** The site is small and self-hosted; stay well under a browser tab's load. */
 const CONCURRENCY = 4;
 const RETRIES = 3;
+/** Rows per statement. Large enough to matter, small enough to stay well
+ *  inside the driver's request size limit. */
+const CHUNK = 100;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -100,10 +103,10 @@ function cachedSongs(): { id: string; song: ImportedSong | null }[] {
     }));
 }
 
-async function upsert(db: Db, song: ImportedSong): Promise<"inserted" | "updated"> {
+function songRow(song: ImportedSong) {
   const content = { version: 1 as const, lines: song.lines };
   const index = buildSongIndex(content, song.keySignature);
-  const values = {
+  return {
     sourceId: song.sourceId,
     title: song.title,
     status: "published" as const,
@@ -118,21 +121,106 @@ async function upsert(db: Db, song: ImportedSong): Promise<"inserted" | "updated
     searchText: index.searchText,
     updatedAt: new Date(),
   };
+}
 
-  const existing = await db
-    .select({ id: songs.id })
-    .from(songs)
-    .where(eq(songs.sourceId, song.sourceId))
-    .limit(1);
+function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
 
-  if (existing[0]) {
-    await db.update(songs).set(values).where(eq(songs.id, existing[0].id));
-    return "updated";
+/**
+ * Write every song in as few round trips as the driver allows. One statement
+ * per song costs minutes over an HTTP database connection, so the rows go up
+ * in batches and the artists are reconciled once at the end.
+ */
+async function writeSongs(db: Db, imported: ImportedSong[]): Promise<number> {
+  let written = 0;
+
+  for (const batch of chunks(imported.map(songRow), CHUNK)) {
+    await db
+      .insert(songs)
+      .values(batch)
+      .onConflictDoUpdate({
+        target: songs.sourceId,
+        set: {
+          title: sql`excluded.title`,
+          status: sql`excluded.status`,
+          source: sql`excluded.source`,
+          contributorName: sql`excluded.contributor_name`,
+          artistDisplayName: sql`excluded.artist_display_name`,
+          contentJson: sql`excluded.content_json`,
+          keySignature: sql`excluded.key_signature`,
+          beat: sql`excluded.beat`,
+          capo: sql`excluded.capo`,
+          chords: sql`excluded.chords`,
+          searchText: sql`excluded.search_text`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+      });
+    written += batch.length;
+    console.info(`  songs ${written}/${imported.length}`);
   }
 
-  const [created] = await db.insert(songs).values(values).returning({ id: songs.id });
-  if (song.artist) await linkSongArtist(db, created!.id, song.artist);
-  return "inserted";
+  return written;
+}
+
+/** Create any missing artists, attach them, then recount from the links. */
+async function writeArtists(db: Db, imported: ImportedSong[]): Promise<number> {
+  const byNormalized = new Map<string, string>();
+  for (const song of imported) {
+    const name = song.artist?.trim();
+    if (name) byNormalized.set(normalizeName(name), name);
+  }
+  if (byNormalized.size === 0) return 0;
+
+  for (const batch of chunks([...byNormalized], CHUNK)) {
+    await db
+      .insert(persons)
+      .values(
+        batch.map(([normalized, displayName]) => ({
+          displayName,
+          normalizedName: normalized,
+          role: "artist" as const,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+
+  const artistRows = await db
+    .select({ id: persons.id, normalizedName: persons.normalizedName })
+    .from(persons)
+    .where(eq(persons.role, "artist"));
+  const artistId = new Map(artistRows.map((row) => [row.normalizedName, row.id]));
+
+  const songRows = await db
+    .select({ id: songs.id, sourceId: songs.sourceId })
+    .from(songs)
+    .where(isNotNull(songs.sourceId));
+  const songId = new Map(songRows.map((row) => [row.sourceId!, row.id]));
+
+  const links = imported.flatMap((song) => {
+    const name = song.artist?.trim();
+    const person = name ? artistId.get(normalizeName(name)) : undefined;
+    const id = songId.get(song.sourceId);
+    return person && id
+      ? [{ songId: id, personId: person, role: "artist" as const }]
+      : [];
+  });
+
+  for (const batch of chunks(links, CHUNK)) {
+    await db.insert(songPersons).values(batch).onConflictDoNothing();
+  }
+
+  // songCount is maintained one-at-a-time elsewhere; derive it here instead of
+  // incrementing, so a re-import cannot inflate it.
+  await db.execute(sql`
+    update persons set song_count = coalesce(counted.n, 0)
+    from (select person_id, count(*) as n from song_persons group by person_id) as counted
+    where persons.id = counted.person_id
+  `);
+
+  return links.length;
 }
 
 async function main(): Promise<void> {
@@ -180,26 +268,12 @@ async function main(): Promise<void> {
   }
 
   const db = getDb();
-  let inserted = 0;
-  let updated = 0;
-  let failed = 0;
+  const imported = parsed.map((entry) => entry.song!);
+  const written = await writeSongs(db, imported);
+  const links = await writeArtists(db, imported);
 
-  for (const entry of parsed) {
-    try {
-      const result = await upsert(db, entry.song!);
-      if (result === "inserted") inserted++;
-      else updated++;
-    } catch (error) {
-      failed++;
-      console.error(`song ${entry.id}: ${String(error)}`);
-    }
-    if ((inserted + updated + failed) % 100 === 0) {
-      console.info(`  wrote ${inserted + updated + failed}/${parsed.length}`);
-    }
-  }
-
-  console.info(`\ninserted ${inserted}, updated ${updated}, failed ${failed}`);
-  process.exit(failed > 0 ? 1 : 0);
+  console.info(`\nwrote ${written} songs, ${links} artist links`);
+  process.exit(0);
 }
 
 main().catch((error) => {
