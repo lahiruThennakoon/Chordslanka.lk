@@ -150,3 +150,21 @@ describe("chord rows the OCR reads as Sinhala noise", () => {
     );
   });
 });
+
+describe("scans laid out by a vision model", () => {
+  it("drops handwriting the OCR appends after the lyric", async () => {
+    const { trimMarginNoise } = await import("./merge-pdf-text-with-ocr");
+    expect(trimMarginNoise("සිතින් මා නොසැලී හිඳිද්දී        / / le Ne")).toBe(
+      "සිතින් මා නොසැලී හිඳිද්දී",
+    );
+    expect(trimMarginNoise("G       Em     G      D")).toBe("G       Em     G      D");
+  });
+
+  it("takes every lyric word from the OCR, never from the model", () => {
+    const layout = ["G        Em", "නිම දුටු ඒ හදේ සිත නොසැලී"].join("\n");
+    const ocr = "නිවා දැමු ඒ නෙත් පිඩා නොසැලී        L";
+    const merged = mergePdfTextWithOcr(layout, ocr, { ocrWordsOnly: true });
+    expect(merged.text.split("\n")[1]).toBe("නිවා දැමු ඒ නෙත් පිඩා නොසැලී");
+    expect(merged.reconciled).toBe(false);
+  });
+});

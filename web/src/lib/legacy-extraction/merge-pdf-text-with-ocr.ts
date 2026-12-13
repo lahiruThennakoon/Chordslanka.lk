@@ -329,6 +329,21 @@ export function pairLyricLines(
   return byPosition;
 }
 
+/**
+ * Scans carry handwriting in the margin, which OCR appends to the lyric on
+ * the same row after a wide gap. Keep the lyric and drop what follows.
+ */
+export function trimMarginNoise(line: string): string {
+  const gap = /\s{4,}/g;
+  let match: RegExpExecArray | null;
+  while ((match = gap.exec(line)) !== null) {
+    const head = line.slice(0, match.index);
+    const tail = line.slice(match.index);
+    if (isSinhalaLyricLine(head) && !isSinhalaLyricLine(tail)) return head;
+  }
+  return line;
+}
+
 export type MergeResult = {
   text: string;
   replacedLines: number;
@@ -345,10 +360,15 @@ export type MergeResult = {
 export function mergePdfTextWithOcr(
   embeddedText: string,
   ocrText: string,
+  options: {
+    /** The layout source invents words (a vision model), so never borrow its lyrics. */
+    ocrWordsOnly?: boolean;
+  } = {},
 ): MergeResult {
   const embeddedLines = embeddedText.split(/\r?\n/);
   const ocrLyrics = ocrText
     .split(/\r?\n/)
+    .map(trimMarginNoise)
     .map(cleanOcrLyricLine)
     .filter((line) => isSinhalaLyricLine(line));
 
@@ -366,6 +386,7 @@ export function mergePdfTextWithOcr(
     pairedOcr.push(ocrLine);
   }
   const agrees =
+    !options.ocrWordsOnly &&
     pairedLayer.length >= embeddedLyrics.length * 0.8 &&
     textLayerAgreesWithOcr(pairedLayer, pairedOcr);
   const lossy = embeddedLyrics.some(hasOrphanSigns);

@@ -23,7 +23,10 @@ import {
 } from "./merge-pdf-text-with-ocr";
 import { pickPdfTranscript } from "./pick-pdf-transcript";
 import { getOcrEngineMode, transcribeChordSheetImage } from "./ocr-engine";
-import { transcribePdfRasterPage } from "./transcribe-pdf-page";
+import {
+  resolvePdfRasterOcrMode,
+  transcribePdfRasterPage,
+} from "./transcribe-pdf-page";
 import { sanitizeOcrTranscript } from "./sanitize-ocr-text";
 import { snapLyricsToTranscript } from "./snap-lyrics-to-transcript";
 import {
@@ -210,6 +213,41 @@ function hasLyricTextLayer(pageEmbedded: string | null): boolean {
   return pageEmbedded.split(/\r?\n/).some((line) => isSinhalaLyricLine(line));
 }
 
+/**
+ * A scan has no text layer to take chords from. The vision model gets the
+ * layout and chords right but makes up Sinhala words; Tesseract reads the
+ * printed Sinhala but garbles everything else. Use each for what it reads.
+ */
+async function transcribeScanWithBothEngines(options: {
+  apiKey: string;
+  pagePng: Buffer;
+  context: LegacyFileContext;
+  pageHint?: string;
+}): Promise<{ text: string; meta: string } | null> {
+  const shared = { ...options, callOpenAiVision };
+  const [layout, lyrics] = await Promise.allSettled([
+    transcribePdfRasterPage({ ...shared, engine: "openai" }),
+    transcribePdfRasterPage({ ...shared, engine: "tesseract", lyricsOnly: true }),
+  ]);
+  if (layout.status !== "fulfilled" || lyrics.status !== "fulfilled") return null;
+
+  const layoutText = layout.value.text
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith("```"))
+    .join("\n")
+    .trim();
+  const merged = mergePdfTextWithOcr(layoutText, lyrics.value.text, {
+    ocrWordsOnly: true,
+  });
+  if (merged.lyricLines === 0 || merged.replacedLines * 2 < merged.lyricLines) {
+    return null;
+  }
+  return {
+    text: merged.text,
+    meta: `openai-layout+tesseract-lyrics (${merged.replacedLines}/${merged.lyricLines} lines)`,
+  };
+}
+
 async function extractPdfWithOpenAi(
   apiKey: string | undefined,
   pdfBuffer: Buffer,
@@ -244,12 +282,28 @@ async function extractPdfWithOpenAi(
       (pages.length === 1 ? embedded?.trim() : null) ??
       null;
 
+    const hasTextLayer = hasLyricTextLayer(pageEmbedded);
+
+    if (!hasTextLayer && apiKey && resolvePdfRasterOcrMode() === "hybrid") {
+      const hybrid = await transcribeScanWithBothEngines({
+        apiKey,
+        pagePng: pages[index]!,
+        context: pageContext,
+        pageHint,
+      });
+      if (hybrid) {
+        transcripts.push(hybrid.text);
+        metas.push(pages.length > 1 ? `page ${index + 1}: ${hybrid.meta}` : hybrid.meta);
+        continue;
+      }
+    }
+
     const raster = await transcribePdfRasterPage({
       apiKey,
       pagePng: pages[index]!,
       context: pageContext,
       pageHint,
-      lyricsOnly: hasLyricTextLayer(pageEmbedded),
+      lyricsOnly: hasTextLayer,
       callOpenAiVision: callOpenAiVision,
     });
 
