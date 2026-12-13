@@ -5,7 +5,8 @@ import { ChordDiagrams } from "@/components/chord-diagrams";
 import { ChordSheet } from "@/components/chord-sheet";
 import { listChords } from "@/lib/chord-token";
 import type { SongLine } from "@/lib/song-content";
-import { capoFrets, capoView } from "@/lib/capo";
+import { capoFretFor, capoFrets, capoView, easyCapoFret, type CapoMode } from "@/lib/capo";
+import { saveCapoMode, useSavedCapoMode } from "@/lib/capo-mode";
 import { transposeChordRow } from "@/lib/transpose";
 
 const DEFAULT_FONT_PX = 17;
@@ -38,9 +39,12 @@ export function SongSheet({
   capo: number | null;
 }) {
   const [semitones, setSemitones] = useState(0);
-  // The page opens without a capo, showing the chords as they sound.
-  const [capoFret, setCapoFret] = useState(0);
   const writtenCapo = capo && capo > 0 ? capo : 0;
+  // The page opens the way this player last chose, or as the sheet was written.
+  // A fret picked by hand holds for this song only.
+  const savedMode = useSavedCapoMode();
+  const [customFret, setCustomFret] = useState<number | null>(null);
+  const mode: CapoMode = customFret === null ? savedMode : "custom";
   const [fontPx, setFontPx] = useState(DEFAULT_FONT_PX);
   const [columns, setColumns] = useState(false);
   const [scrolling, setScrolling] = useState(false);
@@ -58,6 +62,29 @@ export function SongSheet({
     () => keySignature ?? listChords(lines.map((line) => line.chords ?? ""))[0] ?? "",
     [keySignature, lines],
   );
+  // The easiest capo is worked out for the key the song is in right now, so it
+  // follows the transposer.
+  const easyFret = useMemo(() => {
+    const sounding = writtenCapo + semitones;
+    const rows = lines.map((line) =>
+      line.chords ? transposeChordRow(line.chords, sounding) : "",
+    );
+    return easyCapoFret(listChords(rows));
+  }, [lines, writtenCapo, semitones]);
+  const capoFret = capoFretFor(mode, writtenCapo, easyFret, customFret ?? 0);
+  const chooseMode = (next: CapoMode) => {
+    setCustomFret(null);
+    saveCapoMode(next);
+  };
+  // A mode that would do the same as "Original" is not offered separately.
+  const modes: { mode: CapoMode; label: string; fret: number }[] = [
+    { mode: "original", label: "Original", fret: writtenCapo },
+    ...(easyFret !== writtenCapo ? [{ mode: "easy" as const, label: "Easy", fret: easyFret }] : []),
+    ...(writtenCapo > 0 ? [{ mode: "none" as const, label: "No capo", fret: 0 }] : []),
+  ];
+  const activeMode =
+    mode === "custom" ? null : modes.some((option) => option.mode === mode) ? mode : "original";
+
   // Keys are spelled the way players write them: Bb in F, not A#.
   const view = capoView(originalKey, writtenCapo, semitones, capoFret);
   const keyLabel = view.soundingKey || "—";
@@ -148,17 +175,48 @@ export function SongSheet({
           <dt className={labelClass}>
             <label htmlFor="capo-fret">Capo</label>
           </dt>
-          <dd className="mt-0.5 flex flex-wrap items-center gap-x-3">
+          <dd className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            {/* With nothing to choose between, the fret picker alone is enough. */}
+            {modes.length > 1 ? (
+            <span role="group" aria-label="Chords for" className="flex rounded-lg border border-zinc-200 p-0.5">
+              {modes.map((option) => (
+                <button
+                  key={option.mode}
+                  type="button"
+                  onClick={() => chooseMode(option.mode)}
+                  aria-pressed={activeMode === option.mode}
+                  title={
+                    option.mode === "original"
+                      ? "The chords as the sheet was written"
+                      : option.mode === "easy"
+                        ? "The capo position with the most open chords"
+                        : "The chords as they sound, with no capo"
+                  }
+                  className={`rounded-md px-2.5 py-1 text-[13px] font-semibold ${
+                    activeMode === option.mode
+                      ? "bg-accent text-onaccent"
+                      : "text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  {option.label}
+                  {option.mode !== "none" && option.fret > 0 ? (
+                    <span className="ml-1 font-mono font-normal opacity-80">{option.fret}</span>
+                  ) : null}
+                </button>
+              ))}
+            </span>
+            ) : null}
             <select
               id="capo-fret"
               value={capoFret}
-              onChange={(event) => setCapoFret(Number(event.target.value))}
+              aria-label="Capo fret"
+              onChange={(event) => setCustomFret(Number(event.target.value))}
               className="-ml-1 cursor-pointer rounded-md bg-transparent py-0.5 pl-1 pr-1 font-semibold text-zinc-900 outline-none hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-rose-600"
             >
               {capoFrets(writtenCapo).map((fret) => (
                 <option key={fret} value={fret} className="bg-white text-zinc-900">
                   {fret === 0 ? "No capo" : `Fret ${fret}`}
-                  {fret > 0 && fret === writtenCapo ? " (suggested)" : ""}
+                  {fret > 0 && fret === writtenCapo ? " (original)" : ""}
                 </option>
               ))}
             </select>

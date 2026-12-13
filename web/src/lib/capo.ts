@@ -1,4 +1,4 @@
-import { keyUsesFlats, transposeKeyLabel } from "@/lib/transpose";
+import { keyUsesFlats, transposeChord, transposeKeyLabel } from "@/lib/transpose";
 
 /** Capo positions offered; past the ninth fret a guitar has little neck left. */
 export const MAX_CAPO_FRET = 9;
@@ -47,4 +47,69 @@ export function capoView(
 export function capoFrets(writtenCapo: number): number[] {
   const top = Math.max(MAX_CAPO_FRET, Math.min(writtenCapo, 11));
   return Array.from({ length: top + 1 }, (_, fret) => fret);
+}
+
+/** How a player wants the chords: as written, at the easiest capo, with no capo, or at a fret they picked. */
+export type CapoMode = "original" | "easy" | "none" | "custom";
+
+/** Open-position shapes, by suffix, for each root that has one. 1 is easy; a half is playable but awkward. */
+const OPEN_SHAPES: Record<string, Record<string, number>> = {
+  C: { "": 1, "7": 1, maj7: 1, add9: 1, "6": 0.5 },
+  D: { "": 1, m: 1, "7": 1, m7: 1, maj7: 1, sus4: 1, sus2: 1, "6": 0.5 },
+  E: { "": 1, m: 1, "7": 1, m7: 1, sus4: 1, "6": 0.5 },
+  F: { "": 0.5, maj7: 1 },
+  G: { "": 1, "7": 1, maj7: 0.5, "6": 1, sus4: 0.5 },
+  A: { "": 1, m: 1, "7": 1, m7: 1, maj7: 1, sus4: 1, sus2: 1, "6": 0.5 },
+  B: { "7": 1, m: 0.5, m7: 0.5 },
+};
+
+const NATURAL: Record<string, string> = { Db: "C#", Eb: "D#", Gb: "F#", Ab: "G#", Bb: "A#" };
+
+/** How comfortably one chord sits in open position: 1 easy, 0 a barre chord. */
+export function chordEase(chord: string): number {
+  const match = /^([A-G][#b]?)([^/]*)/.exec(chord.trim());
+  if (!match) return 0;
+  const root = NATURAL[match[1]!] ?? match[1]!;
+  const suffix = match[2]!.replace(/^min/, "m").replace(/^M7/, "maj7");
+  return OPEN_SHAPES[root]?.[suffix] ?? 0;
+}
+
+/** Each fret up the neck costs a little, so of two equally easy positions the lower wins. */
+const FRET_COST = 0.03;
+/** Past the seventh fret the shapes get cramped; not worth suggesting. */
+const MAX_EASY_FRET = 7;
+
+/**
+ * The capo fret that leaves the most open chords, for chords given as they
+ * sound with no capo. Zero when no capo already plays as easily as any.
+ */
+export function easyCapoFret(soundingChords: readonly string[]): number {
+  if (soundingChords.length === 0) return 0;
+  let best = 0;
+  let bestScore = -Infinity;
+  for (let fret = 0; fret <= MAX_EASY_FRET; fret++) {
+    const ease =
+      soundingChords.reduce((sum, chord) => sum + chordEase(transposeChord(chord, -fret)), 0) /
+      soundingChords.length;
+    const score = ease - fret * FRET_COST;
+    if (score > bestScore + 1e-9) {
+      best = fret;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** The fret each mode puts the capo on. */
+export function capoFretFor(mode: CapoMode, writtenCapo: number, easyFret: number, customFret: number): number {
+  if (mode === "original") return writtenCapo;
+  if (mode === "easy") return easyFret;
+  if (mode === "none") return 0;
+  return customFret;
+}
+
+/** The key a song sounds in, for lists: the written key moved up by the written capo. */
+export function soundingKeyOf(keySignature: string | null, capo: number | null): string | null {
+  if (!keySignature) return null;
+  return capo && capo > 0 ? capoView(keySignature, capo, 0, 0).soundingKey : keySignature;
 }

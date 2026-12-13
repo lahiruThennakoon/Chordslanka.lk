@@ -10,6 +10,8 @@ export type SongCard = {
   artistDisplayName: string | null;
   keySignature: string | null;
   beat: string | null;
+  /** The capo the sheet was written with; the key above is the shapes' key. */
+  capo: number | null;
 };
 
 const card = {
@@ -18,6 +20,7 @@ const card = {
   artistDisplayName: songs.artistDisplayName,
   keySignature: songs.keySignature,
   beat: songs.beat,
+  capo: songs.capo,
 };
 
 const published = eq(songs.status, "published");
@@ -43,7 +46,7 @@ export async function listTopSongs(db: Db, options: { days?: number; limit?: num
   const limit = options.limit ?? 20;
   const result = await db.execute(sql`
     select s.id, s.title, s.artist_display_name as "artistDisplayName",
-           s.key_signature as "keySignature", s.beat,
+           s.key_signature as "keySignature", s.beat, s.capo,
            coalesce(v.views, 0)::int as views
     from songs s
     left join (
@@ -186,7 +189,7 @@ export async function listSimilarSongs(db: Db, songId: string, chords: string[],
   const mine = sql`array[${sql.join(chords.map((chord) => sql`${chord}`), sql`, `)}]::text[]`;
   const result = await db.execute(sql`
     select s.id, s.title, s.artist_display_name as "artistDisplayName",
-           s.key_signature as "keySignature", s.beat, m.shared::int as shared
+           s.key_signature as "keySignature", s.beat, s.capo, m.shared::int as shared
     from songs s
     cross join lateral (
       select count(*) as shared from unnest(s.chords) c where c = any(${mine})

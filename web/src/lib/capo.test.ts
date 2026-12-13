@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capoFrets, capoView } from "./capo";
+import { capoFretFor, capoFrets, capoView, chordEase, easyCapoFret, soundingKeyOf } from "./capo";
 
 describe("capoView", () => {
   it("shows the sounding chords when a capo sheet is played without one", () => {
@@ -40,5 +40,51 @@ describe("capoFrets", () => {
 
   it("includes a higher written capo", () => {
     expect(capoFrets(10).at(-1)).toBe(10);
+  });
+});
+
+describe("easyCapoFret", () => {
+  it("finds the capo a barre-chord song was written for", () => {
+    // Fm Eb Db Bbm Cm are Em D C Am Bm one fret down.
+    expect(easyCapoFret(["Fm", "Eb", "Db", "Bbm", "Cm"])).toBe(1);
+  });
+
+  it("leaves a song of open chords without a capo", () => {
+    expect(easyCapoFret(["G", "Em", "C", "D"])).toBe(0);
+    expect(easyCapoFret(["Am", "Dm", "E7", "G"])).toBe(0);
+  });
+
+  it("prefers the lower of two equally easy frets", () => {
+    // Bb Eb F: capo 1 gives A D E, capo 3 gives G C D; both are all open.
+    expect(easyCapoFret(["Bb", "Eb", "F"])).toBe(1);
+  });
+
+  it("gives zero when there are no chords", () => {
+    expect(easyCapoFret([])).toBe(0);
+  });
+});
+
+describe("chordEase", () => {
+  it("rates open shapes above barre chords, whatever the spelling", () => {
+    expect(chordEase("Em")).toBe(1);
+    expect(chordEase("G/B")).toBe(1);
+    expect(chordEase("F")).toBe(0.5);
+    expect(chordEase("Bb")).toBe(0);
+    expect(chordEase("C#m")).toBe(0);
+  });
+});
+
+describe("capoFretFor and soundingKeyOf", () => {
+  it("puts the capo where each mode says", () => {
+    expect(capoFretFor("original", 2, 4, 6)).toBe(2);
+    expect(capoFretFor("easy", 2, 4, 6)).toBe(4);
+    expect(capoFretFor("none", 2, 4, 6)).toBe(0);
+    expect(capoFretFor("custom", 2, 4, 6)).toBe(6);
+  });
+
+  it("names the key a capo song sounds in", () => {
+    expect(soundingKeyOf("Em", 1)).toBe("Fm");
+    expect(soundingKeyOf("G", null)).toBe("G");
+    expect(soundingKeyOf(null, 3)).toBeNull();
   });
 });

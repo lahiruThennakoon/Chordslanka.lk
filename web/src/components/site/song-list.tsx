@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { soundingKeyOf } from "@/lib/capo";
 import type { SongCard } from "@/server/queries/catalog";
 import { Avatar, KeyBadge } from "./tiles";
 
@@ -21,7 +22,7 @@ export function SongGrid({ songs }: { songs: SongCard[] }) {
             href={`/songs/${song.id}`}
             className="group flex h-full items-center gap-3.5 rounded-2xl border border-zinc-200 bg-white p-3.5 transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-zinc-900/5"
           >
-            <KeyBadge keySignature={song.keySignature} size="lg" />
+            <KeyBadge keySignature={soundingKeyOf(song.keySignature, song.capo)} size="lg" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-lyric font-semibold leading-snug group-hover:text-rose-700">
                 {song.title}
@@ -66,7 +67,7 @@ export function SongRows<T extends SongCard>({
                 {index + 1}
               </span>
             ) : null}
-            <KeyBadge keySignature={song.keySignature} />
+            <KeyBadge keySignature={soundingKeyOf(song.keySignature, song.capo)} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-lyric font-medium group-hover:text-rose-700">
                 {song.title}
