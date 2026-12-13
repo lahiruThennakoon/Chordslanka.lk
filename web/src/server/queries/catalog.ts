@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { persons, songPersons, songs } from "@/db/schema";
-import { normalizeSearchQuery, toIlikeContains } from "@/lib/search-query";
+import { escapeIlikePattern, normalizeSearchQuery, toIlikeContains } from "@/lib/search-query";
 
 /** What every list of songs shows: enough to pick one, nothing more. */
 export type SongCard = {
@@ -301,4 +301,32 @@ export async function getCatalogCounts(db: Db): Promise<{ songs: number; artists
   const [songRow] = await db.select({ total: sql<number>`count(*)::int` }).from(songs).where(published);
   const artists = await listArtists(db);
   return { songs: songRow?.total ?? 0, artists: artists.length };
+}
+
+/**
+ * Songs for the search box on the song index: every word typed must be in the
+ * title or the artist. Titles that start with the query come first.
+ */
+export async function searchSongTitles(db: Db, rawQuery: string, limit = 40): Promise<SongCard[]> {
+  const query = normalizeSearchQuery(rawQuery);
+  if (!query) return [];
+  const words = query.split(/\s+/).filter(Boolean).slice(0, 6);
+  const prefix = `${escapeIlikePattern(query)}%`;
+  return db
+    .select(card)
+    .from(songs)
+    .where(
+      and(
+        published,
+        ...words.map((word) =>
+          or(ilike(songs.title, toIlikeContains(word)), ilike(songs.artistDisplayName, toIlikeContains(word))),
+        ),
+      ),
+    )
+    .orderBy(
+      sql`case when ${songs.title} ilike ${prefix} then 0 when ${songs.title} ilike ${toIlikeContains(query)} then 1 else 2 end`,
+      desc(songs.viewCount),
+      sql`lower(${songs.title})`,
+    )
+    .limit(limit);
 }

@@ -46,6 +46,8 @@ export function SongSheet({
   const [scrolling, setScrolling] = useState(false);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
   const speedRef = useRef(speed);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     speedRef.current = speed;
@@ -80,6 +82,19 @@ export function SongSheet({
   useEffect(() => {
     if (!scrolling) return;
 
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+
+    // Auto-scroll covers the lyrics and nothing else. The sheet has ended once
+    // its last line is on screen.
+    const ended = () => sheet.getBoundingClientRect().bottom <= window.innerHeight - 16;
+
+    // Start with the first line just under the tools, unless the player is
+    // already part-way through the lyrics.
+    const under = (toolbarRef.current?.offsetHeight ?? 0) + 24;
+    const top = sheet.getBoundingClientRect().top;
+    if (top > under || ended()) window.scrollBy(0, top - under);
+
     let frame = 0;
     let last = performance.now();
     let carry = 0;
@@ -93,7 +108,7 @@ export function SongSheet({
         window.scrollBy(0, whole);
       }
       const page = document.documentElement;
-      if (window.innerHeight + window.scrollY >= page.scrollHeight - 1) {
+      if (ended() || window.innerHeight + window.scrollY >= page.scrollHeight - 1) {
         setScrolling(false);
         return;
       }
@@ -158,6 +173,7 @@ export function SongSheet({
 
       <ChordDiagrams chords={chords} />
       <div
+        ref={toolbarRef}
         role="toolbar"
         aria-label="Sheet tools"
         className="sticky top-2 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-zinc-200 bg-white/95 px-3 py-2.5 shadow-md shadow-zinc-900/5 backdrop-blur print:hidden"
@@ -297,6 +313,7 @@ export function SongSheet({
       </div>
 
       <article
+        ref={sheetRef}
         className={`mt-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8 print:static print:mt-6 print:w-auto print:translate-x-0 print:border-0 print:p-0 print:shadow-none ${
           // Two columns need more room than the reading width gives.
           columns

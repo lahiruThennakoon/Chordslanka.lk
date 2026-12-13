@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { getDb } from "@/db";
 import { EmptyState, PageHeading } from "@/components/site/site-shell";
+import { SongSearch } from "@/components/site/song-search";
 import { LetterStrip, SongRows } from "@/components/site/song-list";
-import { countSongsByLetter, LETTERS, listSongsByLetter } from "@/server/queries/catalog";
+import {
+  countSongsByLetter,
+  LETTERS,
+  listSongsByLetter,
+} from "@/server/queries/catalog";
 
 export const instant = false;
 
@@ -32,19 +37,21 @@ export default async function SongsPage({ searchParams }: PageProps) {
         title="All songs"
         lead={`${total} ${total === 1 ? "song" : "songs"}, by title.`}
       />
-      <LetterStrip
-        letters={LETTERS}
-        counts={counts}
-        current={letter}
-        hrefPrefix="/songs?letter="
-      />
-      <div className="mt-6">
-        {songs.length === 0 ? (
-          <EmptyState>No songs under {letter} yet.</EmptyState>
-        ) : (
-          <SongRows songs={songs} />
-        )}
-      </div>
+      <SongSearch>
+        <LetterStrip
+          letters={LETTERS}
+          counts={counts}
+          current={letter}
+          hrefPrefix="/songs?letter="
+        />
+        <div className="mt-6">
+          {songs.length === 0 ? (
+            <EmptyState>No songs under {letter} yet.</EmptyState>
+          ) : (
+            <SongRows songs={songs} />
+          )}
+        </div>
+      </SongSearch>
     </>
   );
 }
