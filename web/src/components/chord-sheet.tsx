@@ -107,14 +107,21 @@ export function ChordSheet({
             const longest = Math.max(...barLines.flat().map((bar) => bar.length));
             const barChars = Math.max(5, longest + 3);
             const barWidth = `${barChars}ch`;
-            // Short lines sit two to a row where the screen has room: half the height.
+            // Short lines sit two to a row, half the height, but only where the
+            // column they are in has the room: a second line that does not fit
+            // wraps under the first instead of spilling out.
             const paired = barLines.length > 1 && barsAcross * barChars * 2 <= 64;
+            const lineChars = barsAcross * barChars;
             return (
               <div
                 key={i}
-                className={`grid w-fit max-w-full break-inside-avoid gap-x-5 gap-y-1 text-[0.95em] ${
-                  paired ? "sm:grid-cols-[repeat(2,max-content)]" : ""
-                } ${first ? "" : "mt-2"}`}
+                // Mono here so "ch" means the same as in the bars themselves.
+                style={{
+                  maxWidth: `min(100%, calc(${paired ? lineChars * 2 : lineChars}ch + 2.5rem))`,
+                }}
+                className={`flex flex-wrap break-inside-avoid gap-x-5 gap-y-1 font-mono text-[0.95em] ${
+                  first ? "" : "mt-2"
+                }`}
               >
                 {barLines.map((bars, j) => (
                   <div
