@@ -8,6 +8,7 @@ import {
   buildMonospaceTranscriptionPrompt,
   buildStructureTranscriptPrompt,
 } from "./extraction-prompt";
+import { markStage } from "./extraction-progress";
 import { getExtractionStrategy } from "./extraction-strategy";
 import { optimizeImageBufferForVision } from "./optimize-vision-image";
 import {
@@ -214,6 +215,7 @@ async function extractPdfWithOpenAi(
   pdfBuffer: Buffer,
   context: LegacyFileContext,
 ): Promise<ExtractionOutput> {
+  markStage("reading pdf");
   const [pages, embedded] = await Promise.all([
     rasterizePdfToPngPages(pdfBuffer),
     extractEmbeddedPdfText(pdfBuffer).catch(() => null),
@@ -269,6 +271,7 @@ async function extractPdfWithOpenAi(
     );
   }
 
+  markStage("parsing transcript");
   const fullTranscript = transcripts.join("\n\n--- page ---\n\n");
   const ocrMeta = `OCR: ${metas.join(" | ")}`;
   return outputFromTranscript(apiKey, fullTranscript, ocrMeta, context);
@@ -428,6 +431,7 @@ async function callOpenAiVision(options: {
   userPrompt: string;
   jsonMode: boolean;
 }): Promise<string> {
+  markStage("waiting for openai vision");
   const dataUrl = `data:${options.mimeType};base64,${options.fileBuffer.toString("base64")}`;
   const body: Record<string, unknown> = {
     model: getOpenAiExtractionModel(),
@@ -483,6 +487,7 @@ async function callOpenAiText(options: {
   userPrompt: string;
   jsonMode: boolean;
 }): Promise<string> {
+  markStage("waiting for openai to structure the transcript");
   const body: Record<string, unknown> = {
     model: getOpenAiExtractionModel(),
     temperature: 0,

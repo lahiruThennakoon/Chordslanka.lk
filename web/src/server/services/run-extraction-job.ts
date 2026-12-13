@@ -6,6 +6,10 @@ import {
   submissions,
 } from "@/db/schema";
 import { extractLegacyContent } from "@/lib/legacy-extraction/ai-extractor";
+import {
+  ExtractionProgress,
+  trackExtraction,
+} from "@/lib/legacy-extraction/extraction-progress";
 import type { SongContent } from "@/lib/song-content";
 import { getBlobStore } from "@/lib/storage";
 
@@ -22,14 +26,23 @@ function getExtractionTimeoutMs(): number {
   return Number.isFinite(n) && n >= 10_000 ? n : 200_000;
 }
 
-async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+async function withTimeout<T>(
+  work: Promise<T>,
+  ms: number,
+  progress: ExtractionProgress,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
         timer = setTimeout(
-          () => reject(new Error(`Extraction exceeded ${Math.round(ms / 1000)}s`)),
+          () =>
+            reject(
+              new Error(
+                `Extraction exceeded ${Math.round(ms / 1000)}s (${progress.describe()})`,
+              ),
+            ),
           ms,
         );
       }),
@@ -128,20 +141,24 @@ export async function runExtractionJobById(
       throw new Error("Submission file bytes missing in storage");
     }
 
+    const progress = new ExtractionProgress();
     const extracted = await withTimeout(
-      extractLegacyContent(fileBuffer, fileMeta.mimeType, {
-        title: sub.title,
-        artistName: sub.artistName,
-        originalFilename: fileMeta.originalFilename,
-        mimeType: fileMeta.mimeType,
-      }),
+      trackExtraction(progress, () =>
+        extractLegacyContent(fileBuffer, fileMeta.mimeType, {
+          title: sub.title,
+          artistName: sub.artistName,
+          originalFilename: fileMeta.originalFilename,
+          mimeType: fileMeta.mimeType,
+        }),
+      ),
       getExtractionTimeoutMs(),
+      progress,
     );
 
     const preview = extracted.content;
     const extractionNote =
       extracted.mode === "openai"
-        ? extracted.ocrMeta
+        ? `${extracted.ocrMeta ?? "OCR done"} in ${progress.elapsed()}`
         : `Used stub fallback: ${extracted.reason}`;
 
     await db
