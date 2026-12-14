@@ -12,7 +12,10 @@ export default auth((req) => {
     if (pathname.startsWith("/api/admin")) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
     }
-    const signIn = new URL("/admin/signin", req.nextUrl.origin);
+    // Stay on the host the visitor is on (www), not the one in AUTH_URL.
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+    const origin = host ? `${req.nextUrl.protocol}//${host}` : req.nextUrl.origin;
+    const signIn = new URL("/admin/signin", origin);
     signIn.searchParams.set(
       "callbackUrl",
       req.nextUrl.pathname + req.nextUrl.search,

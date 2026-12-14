@@ -1,8 +1,19 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { verifyAdminAllowlist } from "./actions";
+
+/** Where this browser keeps the address last used to sign in, so staff need not retype it. */
+const REMEMBERED_KEY = "chordslanka:admin-email";
+const noSubscription = () => () => {};
+const readRemembered = () => {
+  try {
+    return window.localStorage.getItem(REMEMBERED_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
 
 export type AdminAuthEnvStatus = {
   isProduction: boolean;
@@ -25,7 +36,10 @@ export function SignInForm({
   configuredAdminEmail,
   envStatus,
 }: SignInFormProps) {
-  const [email, setEmail] = useState(configuredAdminEmail ?? "");
+  // The address is never sent with the page on the live site; it comes back from this browser.
+  const remembered = useSyncExternalStore(noSubscription, readRemembered, () => "");
+  const [typed, setEmail] = useState<string | null>(null);
+  const email = typed ?? (configuredAdminEmail || remembered);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +84,11 @@ export function SignInForm({
           );
         }
         return;
+      }
+      try {
+        window.localStorage.setItem(REMEMBERED_KEY, normalized);
+      } catch {
+        // Private browsing: the address is simply typed again next time.
       }
       window.location.href = `/admin/signin?check=email&callbackUrl=${encodeURIComponent(callbackUrl)}`;
     } catch {
