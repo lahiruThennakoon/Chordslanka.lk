@@ -36,8 +36,12 @@ function scrollRate(speed: number): number {
   return 6 + speed * 7;
 }
 
-const buttonClass =
-  "flex h-9 min-w-9 items-center justify-center rounded-md border border-zinc-300 bg-white px-2 text-sm font-semibold text-zinc-800 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-white";
+/** A set of joined controls in the toolbar. */
+const groupClass =
+  "flex items-stretch divide-x divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50";
+/** One square control inside a group. */
+const segmentClass =
+  "flex h-10 w-10 items-center justify-center font-semibold text-zinc-800 enabled:hover:bg-zinc-100 disabled:text-zinc-300";
 const statClass = "rounded-xl border border-zinc-200 bg-white px-4 py-2";
 const labelClass =
   "text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500";
@@ -277,65 +281,56 @@ export function SongSheet({
         ref={toolbarRef}
         role="toolbar"
         aria-label="Sheet tools"
-        className="sticky top-2 z-10 mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-zinc-200 bg-white/95 px-3 py-2.5 shadow-md shadow-zinc-900/5 backdrop-blur print:hidden"
+        className="sticky top-2 z-10 mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl border border-zinc-200 bg-white/95 p-2 shadow-md shadow-zinc-900/5 backdrop-blur print:hidden"
       >
-        <div className="flex items-center gap-2">
-          <span className={labelClass}>Transpose</span>
+        <div role="group" aria-label="Transpose" className={groupClass}>
           <button
             type="button"
             onClick={() => shift(-1)}
             aria-label="Transpose down a semitone"
-            className={buttonClass}
+            title="Transpose down"
+            className={segmentClass}
           >
             −
-          </button>
-          <span className="min-w-14 text-center leading-tight">
-            <span className="block font-mono text-sm font-bold text-rose-700">
-              {keyLabel.split(" ")[0]}
-            </span>
-            <span className="block text-[11px] text-zinc-500">
-              {semitones === 0
-                ? "Original"
-                : `${semitones > 0 ? "+" : "−"}${Math.abs(semitones)}`}
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => shift(1)}
-            aria-label="Transpose up a semitone"
-            className={buttonClass}
-          >
-            +
           </button>
           <button
             type="button"
             onClick={() => setSemitones(0)}
             disabled={semitones === 0}
-            className="px-1 text-sm font-medium text-zinc-600 hover:text-zinc-900 disabled:opacity-40"
+            aria-label={semitones === 0 ? "Key, as written" : "Back to the original key"}
+            title={semitones === 0 ? "Transpose with − and +" : "Back to the original key"}
+            className="flex h-10 min-w-[4.5rem] flex-col items-center justify-center px-2 leading-none enabled:hover:bg-zinc-100"
           >
-            Reset
+            <span className="font-mono text-sm font-bold text-rose-700">
+              {keyLabel.split(" ")[0]}
+            </span>
+            <span className="mt-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+              {semitones === 0
+                ? "Key"
+                : `${semitones > 0 ? "+" : "−"}${Math.abs(semitones)} · reset`}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => shift(1)}
+            aria-label="Transpose up a semitone"
+            title="Transpose up"
+            className={segmentClass}
+          >
+            +
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className={labelClass}>Text</span>
+        <div role="group" aria-label="Text size" className={groupClass}>
           <button
             type="button"
             onClick={() => setFontPx((px) => Math.max(MIN_FONT_PX, px - 1))}
             disabled={fontPx <= MIN_FONT_PX}
             aria-label="Smaller text"
-            className={buttonClass}
+            title="Smaller text"
+            className={`${segmentClass} text-xs`}
           >
-            A−
-          </button>
-          <button
-            type="button"
-            onClick={() => setFontPx((px) => Math.min(MAX_FONT_PX, px + 1))}
-            disabled={fontPx >= MAX_FONT_PX}
-            aria-label="Larger text"
-            className={buttonClass}
-          >
-            A+
+            A
           </button>
           <button
             type="button"
@@ -343,21 +338,35 @@ export function SongSheet({
             disabled={fontPx === DEFAULT_FONT_PX}
             aria-label="Reset text size"
             title="Reset text size"
-            className={buttonClass}
+            className="flex h-10 min-w-11 flex-col items-center justify-center px-1.5 leading-none enabled:hover:bg-zinc-100"
           >
-            ↺
+            <span className="text-sm font-bold tabular-nums text-zinc-900">{fontPx}</span>
+            <span className="mt-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+              Text
+            </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setFontPx((px) => Math.min(MAX_FONT_PX, px + 1))}
+            disabled={fontPx >= MAX_FONT_PX}
+            aria-label="Larger text"
+            title="Larger text"
+            className={`${segmentClass} text-lg`}
+          >
+            A
+          </button>
+        </div>
+
+        <div role="group" aria-label="Layout" className={groupClass}>
           <button
             type="button"
             onClick={() => setColumns((value) => !value)}
             aria-pressed={columns}
             aria-label="Two columns"
             title="Two columns"
-            className={
-              columns
-                ? "hidden h-9 min-w-9 items-center justify-center rounded-md border border-accent bg-accent px-2 text-onaccent hover:bg-accent-strong lg:flex"
-                : `${buttonClass} hidden lg:flex`
-            }
+            className={`${segmentClass} hidden lg:flex ${
+              columns ? "!bg-accent !text-onaccent hover:!bg-accent-strong" : ""
+            }`}
           >
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
               <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
@@ -369,7 +378,7 @@ export function SongSheet({
             onClick={() => window.print()}
             aria-label="Print"
             title="Print"
-            className={buttonClass}
+            className={segmentClass}
           >
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M4.5 6V2.5h7V6M4.5 11.5h-2v-5h11v5h-2" />
@@ -378,14 +387,24 @@ export function SongSheet({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 sm:ml-auto">
+        <div
+          role="group"
+          aria-label="Auto-scroll"
+          className={`${groupClass} ml-auto ${scrolling ? "border-accent" : ""}`}
+        >
           <button
             type="button"
             onClick={() => setScrolling((value) => !value)}
             aria-pressed={scrolling}
-            className="flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-onaccent hover:bg-accent-strong"
+            className="flex h-10 items-center gap-2 bg-accent px-4 text-sm font-semibold text-onaccent hover:bg-accent-strong"
           >
-            <span aria-hidden>{scrolling ? "❚❚" : "▶"}</span>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="currentColor">
+              {scrolling ? (
+                <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" />
+              ) : (
+                <path d="M4 2.2v11.6a.5.5 0 0 0 .77.42l9-5.8a.5.5 0 0 0 0-.84l-9-5.8A.5.5 0 0 0 4 2.2Z" />
+              )}
+            </svg>
             {scrolling ? "Pause" : "Auto-scroll"}
           </button>
           <button
@@ -393,20 +412,24 @@ export function SongSheet({
             onClick={() => setSpeed((value) => Math.max(1, value - 1))}
             disabled={speed <= 1}
             aria-label="Scroll slower"
-            className={buttonClass}
+            title="Slower"
+            className={segmentClass}
           >
             −
           </button>
-          <span className="min-w-10 text-center leading-tight">
-            <span className="block text-sm font-bold text-zinc-900">{speed}</span>
-            <span className="block text-[11px] text-zinc-500">speed</span>
+          <span className="flex h-10 min-w-11 flex-col items-center justify-center px-1.5 leading-none">
+            <span className="text-sm font-bold tabular-nums text-zinc-900">{speed}</span>
+            <span className="mt-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+              Speed
+            </span>
           </span>
           <button
             type="button"
             onClick={() => setSpeed((value) => Math.min(MAX_SPEED, value + 1))}
             disabled={speed >= MAX_SPEED}
             aria-label="Scroll faster"
-            className={buttonClass}
+            title="Faster"
+            className={segmentClass}
           >
             +
           </button>
