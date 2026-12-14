@@ -48,7 +48,10 @@ export default async function AdminSignInPage({ searchParams }: PageProps) {
       ) : (
         <SignInForm
           callbackUrl={params.callbackUrl ?? "/admin/queue"}
-          configuredAdminEmail={process.env.ADMIN_SEED_EMAIL?.toLowerCase()}
+          // The admin's address is shown only on a developer's machine, never on the live site.
+          configuredAdminEmail={
+            envStatus.isProduction ? undefined : process.env.ADMIN_SEED_EMAIL?.toLowerCase()
+          }
           envStatus={envStatus}
         />
       )}

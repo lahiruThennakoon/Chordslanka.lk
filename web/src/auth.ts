@@ -11,6 +11,9 @@ import {
 } from "@/lib/auth-mail";
 import { ensureAuthUrl } from "@/lib/ensure-auth-url";
 import { getDb } from "@/db";
+import { countAttempt } from "@/lib/rate-limit/attempts";
+
+const MAGIC_LINKS_PER_HOUR = 5;
 
 ensureAuthUrl();
 import {
@@ -57,6 +60,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (isAuthDevelopment()) {
           console.info("[auth] Magic link (dev):", url);
           return;
+        }
+
+        // A sign-in page that sends mail can be used to flood an inbox; a few an hour is plenty.
+        const sent = await countAttempt(getDb(), `admin-link:${email.trim().toLowerCase()}`);
+        if (sent > MAGIC_LINKS_PER_HOUR) {
+          throw new EmailSignInError("Too many sign-in emails for this address. Try again in an hour.");
         }
 
         const apiKey = getResendApiKey();

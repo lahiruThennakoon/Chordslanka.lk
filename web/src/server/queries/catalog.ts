@@ -90,7 +90,7 @@ export async function listSongsByLetter(db: Db, letter: string, limit = 500): Pr
 export type ArtistSummary = { id: string; name: string; songs: number; photoUrl: string | null };
 
 /** Artists with at least one published song, counted live so the number is never stale. */
-export async function listArtists(db: Db): Promise<ArtistSummary[]> {
+export async function listArtists(db: Db, namePattern?: string): Promise<ArtistSummary[]> {
   return db
     .select({
       id: persons.id,
@@ -101,7 +101,7 @@ export async function listArtists(db: Db): Promise<ArtistSummary[]> {
     .from(persons)
     .innerJoin(songPersons, eq(songPersons.personId, persons.id))
     .innerJoin(songs, and(eq(songs.id, songPersons.songId), published))
-    .where(eq(persons.role, "artist"))
+    .where(and(eq(persons.role, "artist"), namePattern ? ilike(persons.displayName, namePattern) : undefined))
     .groupBy(persons.id, persons.displayName)
     .orderBy(sql`lower(${persons.displayName})`);
 }
@@ -132,7 +132,7 @@ export type ArtistProfile = {
 };
 
 export async function getArtist(db: Db, artistId: string): Promise<ArtistProfile | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(artistId)) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(artistId)) return null;
   const rows = await db
     .select({
       id: persons.id,
@@ -258,9 +258,17 @@ export async function searchCatalog(db: Db, rawQuery: string): Promise<SearchRes
           ),
         ),
       )
-      .orderBy(sql`4`, desc(songs.viewCount), sql`lower(${songs.title})`)
+      // Title matches first, then artist, then lyrics; the cut-off at the limit must follow the same order.
+      .orderBy(
+        sql`case
+          when ${songs.title} ilike ${pattern} then 0
+          when ${songs.artistDisplayName} ilike ${pattern} then 1
+          else 2 end`,
+        desc(songs.viewCount),
+        sql`lower(${songs.title})`,
+      )
       .limit(MAX_SEARCH_RESULTS),
-    listArtists(db),
+    listArtists(db, pattern),
   ]);
 
   return {
@@ -273,21 +281,22 @@ export async function searchCatalog(db: Db, rawQuery: string): Promise<SearchRes
             ? (searchText.split("\n").find((line) => line.includes(needle)) ?? null)
             : null,
       })),
-    artists: artistRows.filter((artist) => artist.name.toLowerCase().includes(needle)).slice(0, 12),
+    artists: artistRows.slice(0, 12),
   };
 }
 
 /** Count one play. Called from the browser, never during rendering, so crawlers and prerenders do not count. */
 export async function recordSongView(db: Db, songId: string): Promise<void> {
-  if (!/^[0-9a-f-]{36}$/i.test(songId)) return;
-  const bumped = await db
-    .update(songs)
-    .set({ viewCount: sql`${songs.viewCount} + 1` })
-    .where(and(eq(songs.id, songId), published))
-    .returning({ id: songs.id });
-  if (bumped.length === 0) return;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(songId)) return;
+  // One statement, one trip to the database: the song's total and today's tally together.
   await db.execute(sql`
-    insert into song_daily_views (song_id, day, views) values (${songId}, current_date, 1)
+    with bumped as (
+      update songs set view_count = view_count + 1
+      where id = ${songId} and status = 'published'
+      returning id
+    )
+    insert into song_daily_views (song_id, day, views)
+    select id, current_date, 1 from bumped
     on conflict (song_id, day) do update set views = song_daily_views.views + 1
   `);
 }
@@ -301,9 +310,17 @@ export async function listSitemapEntries(db: Db): Promise<{ songs: { id: string;
 }
 
 export async function getCatalogCounts(db: Db): Promise<{ songs: number; artists: number }> {
-  const [songRow] = await db.select({ total: sql<number>`count(*)::int` }).from(songs).where(published);
-  const artists = await listArtists(db);
-  return { songs: songRow?.total ?? 0, artists: artists.length };
+  // Both numbers in one trip, counted by the database instead of fetching every artist to count them here.
+  const result = await db.execute(sql`
+    select
+      (select count(*) from songs where status = 'published')::int as songs,
+      (select count(distinct sp.person_id)
+         from song_persons sp
+         join songs s on s.id = sp.song_id and s.status = 'published'
+         join persons p on p.id = sp.person_id and p.role = 'artist')::int as artists
+  `);
+  const row = rowsOf<{ songs: number; artists: number }>(result)[0];
+  return { songs: row?.songs ?? 0, artists: row?.artists ?? 0 };
 }
 
 /**

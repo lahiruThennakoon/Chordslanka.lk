@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { songs } from "./songs";
 
@@ -54,5 +55,9 @@ export const memberFavorites = pgTable(
     categoryId: uuid("category_id").references(() => memberCategories.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [primaryKey({ name: "member_favorites_pk", columns: [table.memberId, table.songId] })],
+  (table) => [
+    primaryKey({ name: "member_favorites_pk", columns: [table.memberId, table.songId] }),
+    index("member_favorites_song_idx").on(table.songId),
+    index("member_favorites_category_idx").on(table.categoryId).where(sql`category_id IS NOT NULL`),
+  ],
 );

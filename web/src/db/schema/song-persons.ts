@@ -1,4 +1,4 @@
-import { pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
+import { index, pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
 import { personRoleEnum } from "./enums";
 import { persons } from "./persons";
 import { songs } from "./songs";
@@ -14,5 +14,8 @@ export const songPersons = pgTable(
       .references(() => persons.id, { onDelete: "cascade" }),
     role: personRoleEnum("role").notNull(),
   },
-  (table) => [primaryKey({ columns: [table.songId, table.personId, table.role] })],
+  (table) => [
+    primaryKey({ columns: [table.songId, table.personId, table.role] }),
+    index("song_persons_person_idx").on(table.personId, table.songId),
+  ],
 );

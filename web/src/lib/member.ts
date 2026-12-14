@@ -87,10 +87,21 @@ function push(change: FavoriteChange): void {
   });
 }
 
+/** Whether this browser carries the marker that is set on sign-in. */
+function mayBeSignedIn(): boolean {
+  return /(?:^|;\s*)cl_m=1(?:;|$)/.test(document.cookie);
+}
+
 async function load(): Promise<void> {
   // Songs saved before signing in belong to the guest and join the account;
   // songs left over from an account stay with that account.
   const held = owner();
+  // Most visitors are guests with nothing to fetch: they are not sent to the server at all.
+  if (!held && !mayBeSignedIn()) {
+    setFavoriteSink(null);
+    set({ status: "guest" });
+    return;
+  }
   const guestSongs = held
     ? []
     : currentFavorites().map((song) => ({ id: song.id, categoryId: song.categoryId ?? null }));

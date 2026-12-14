@@ -4,7 +4,7 @@ import { songs } from "@/db/schema";
 
 export async function getPublishedSong(db: Db, songId: string) {
   // Anything that is not an id cannot be a song; asking the database would throw.
-  if (!/^[0-9a-f-]{36}$/i.test(songId)) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(songId)) return null;
   const rows = await db
     .select({
       id: songs.id,

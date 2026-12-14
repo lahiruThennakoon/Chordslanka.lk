@@ -10,14 +10,24 @@ export const instant = false;
 
 type PageProps = { params: Promise<{ name: string }> };
 
+/** A badly formed address is simply a page that does not exist, not a crash. */
+function decodeName(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw).slice(0, 200);
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { name } = await params;
-  return { title: `Songs contributed by ${decodeURIComponent(name)}` };
+  return { title: `Songs contributed by ${decodeName(name) ?? "…"}` };
 }
 
 export default async function ContributorPage({ params }: PageProps) {
   const { name: rawName } = await params;
-  const name = decodeURIComponent(rawName);
+  const name = decodeName(rawName);
+  if (name === null) notFound();
   const songs = await listSongsByContributor(getDb(), name);
   if (songs.length === 0) notFound();
 

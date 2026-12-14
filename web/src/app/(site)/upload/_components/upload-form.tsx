@@ -77,6 +77,10 @@ export function UploadForm({
         setError(data.message ?? "Too many uploads. Try again later.");
         return;
       }
+      if (res.status === 415) {
+        setError(data.message ?? "That kind of file cannot be used. Send a photo, a PDF or a text file.");
+        return;
+      }
       if (res.status === 413) {
         setError("File must be 1 MB or smaller.");
         return;

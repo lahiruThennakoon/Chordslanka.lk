@@ -7,6 +7,11 @@ import { withDbRetry } from "@/server/db-retry";
 
 /** The member cookie. Nothing under /admin reads it. */
 const COOKIE = "cl_member";
+/**
+ * A plain marker beside the real cookie that page scripts can see. It grants
+ * nothing: it only tells the page whether asking "who am I?" is worth a trip.
+ */
+const MARKER = "cl_m";
 const SESSION_DAYS = 30;
 
 export type CurrentMember = { id: string; name: string; email: string };
@@ -36,6 +41,13 @@ export async function startMemberSession(db: Db, memberId: string): Promise<void
     path: "/",
     expires: expiresAt,
   });
+  jar.set(MARKER, "1", {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
 }
 
 /** Who this browser is signed in as, if anyone. */
@@ -60,6 +72,7 @@ export async function endMemberSession(db: Db): Promise<void> {
   const token = jar.get(COOKIE)?.value;
   // The cookie goes first: whatever happens to the database, this browser is signed out.
   jar.delete(COOKIE);
+  jar.delete(MARKER);
   if (token) {
     await withDbRetry(() => db.delete(memberSessions).where(eq(memberSessions.tokenHash, hashToken(token))));
   }

@@ -7,7 +7,8 @@ import { memberCategories, memberFavorites, members, songs } from "@/db/schema";
 import { cleanCategoryName, MAX_CATEGORIES, type Favorite, type FavoriteCategory } from "@/lib/favorite-rules";
 import { parseSignIn, parseSignUp } from "@/lib/member-input";
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "@/lib/member-password";
-import { recordFailedAttempt, tooManyAttempts } from "@/lib/rate-limit/attempts";
+import { clientIpFrom } from "@/lib/http/client-ip";
+import { countAttempt } from "@/lib/rate-limit/attempts";
 import { checkUploadRateLimit } from "@/lib/rate-limit/upload";
 import { withDbRetry } from "@/server/db-retry";
 import { endMemberSession, getCurrentMember, startMemberSession } from "@/server/member-session";
@@ -30,14 +31,14 @@ const failedWith = (form: FormData) => (message: string): AccountFormState => ({
 });
 const TRY_LATER = "That did not work. Try again in a moment.";
 
-/** Wrong guesses allowed in an hour, from one address or against one account. */
-const SIGN_IN_FAILURES_PER_HOUR = 10;
+/** Sign-in tries allowed in an hour against one account, and from one address (which many people may share). */
+const SIGN_IN_TRIES_PER_EMAIL = 10;
+const SIGN_IN_TRIES_PER_ADDRESS = 30;
 const MAX_FAVORITES = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function clientAddress(): Promise<string> {
-  const list = await headers();
-  return list.get("x-forwarded-for")?.split(",")[0]?.trim() || list.get("x-real-ip")?.trim() || "unknown";
+  return clientIpFrom(await headers());
 }
 
 export async function signUpAction(_previous: AccountFormState, form: FormData): Promise<AccountFormState> {
@@ -76,11 +77,15 @@ export async function signInAction(_previous: AccountFormState, form: FormData):
 
   try {
     const db = getDb();
-    const keys = [`signin-ip:${await clientAddress()}`, `signin-email:${email}`];
-    for (const key of keys) {
-      if (await withDbRetry(() => tooManyAttempts(db, key, SIGN_IN_FAILURES_PER_HOUR))) {
-        return failed("Too many wrong tries. Wait an hour and try again.");
-      }
+    // Every try is counted before the password is looked at, so guesses sent
+    // all at once are each counted and cannot outrun the limit.
+    const address = await clientAddress();
+    const [fromAddress, onAccount] = await Promise.all([
+      withDbRetry(() => countAttempt(db, `signin-ip:${address}`)),
+      withDbRetry(() => countAttempt(db, `signin-email:${email}`)),
+    ]);
+    if (fromAddress > SIGN_IN_TRIES_PER_ADDRESS || onAccount > SIGN_IN_TRIES_PER_EMAIL) {
+      return failed("Too many tries. Wait an hour and try again.");
     }
 
     const rows = await withDbRetry(() =>
@@ -94,7 +99,6 @@ export async function signInAction(_previous: AccountFormState, form: FormData):
     // as a wrong password and the answer gives nothing away.
     const matches = await verifyPassword(password, rows[0]?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!rows[0] || !matches) {
-      for (const key of keys) await withDbRetry(() => recordFailedAttempt(db, key));
       return failed("That email and password do not match an account.");
     }
 
@@ -159,6 +163,15 @@ async function loadAccount(guestFavorites: unknown, guestCategories: unknown): P
     }
   }
 
+  if (wanted.size === 0 && incoming.length === 0) {
+    // The usual case: nothing to bring in, so both lists are fetched together.
+    const [categories, favorites] = await Promise.all([
+      listCategories(db, member.id),
+      listFavorites(db, member.id),
+    ]);
+    return { member: { id: member.id, name: member.name }, favorites, categories };
+  }
+
   let categories = await listCategories(db, member.id);
   const room = MAX_CATEGORIES - categories.length;
   if (incoming.length > 0 && room > 0) {
@@ -199,6 +212,11 @@ async function loadAccount(guestFavorites: unknown, guestCategories: unknown): P
     }
   }
 
+  const favorites = await listFavorites(db, member.id);
+  return { member: { id: member.id, name: member.name }, favorites, categories };
+}
+
+async function listFavorites(db: ReturnType<typeof getDb>, memberId: string): Promise<Favorite[]> {
   const rows = await db
     .select({
       id: songs.id,
@@ -208,11 +226,10 @@ async function loadAccount(guestFavorites: unknown, guestCategories: unknown): P
     })
     .from(memberFavorites)
     .innerJoin(songs, and(eq(songs.id, memberFavorites.songId), eq(songs.status, "published")))
-    .where(eq(memberFavorites.memberId, member.id))
+    .where(eq(memberFavorites.memberId, memberId))
     .orderBy(desc(memberFavorites.createdAt))
     .limit(MAX_FAVORITES);
-  const favorites = rows.map(({ categoryId, ...song }) => (categoryId ? { ...song, categoryId } : song));
-  return { member: { id: member.id, name: member.name }, favorites, categories };
+  return rows.map(({ categoryId, ...song }) => (categoryId ? { ...song, categoryId } : song));
 }
 
 function listCategories(db: ReturnType<typeof getDb>, memberId: string): Promise<FavoriteCategory[]> {

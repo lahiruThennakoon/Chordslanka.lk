@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { getClientIp } from "@/lib/http/client-ip";
+import { safeUploadName, sniffUpload } from "@/lib/upload/file-type";
 import { checkUploadRateLimit } from "@/lib/rate-limit/upload";
 import { getBlobStore } from "@/lib/storage";
 import { verifyTurnstileToken } from "@/lib/turnstile/verify";
@@ -68,8 +69,15 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await fileEntry.arrayBuffer());
-  const mimeType = fileEntry.type || "application/octet-stream";
-  const originalFilename = fileEntry.name || "upload.bin";
+  // The type is read from the file itself; what the sender calls it is ignored.
+  const mimeType = sniffUpload(buffer);
+  if (!mimeType) {
+    return NextResponse.json(
+      { error: "unsupported_file", message: "Send a photo (JPEG, PNG, WebP), a PDF or a plain text file." },
+      { status: 415 },
+    );
+  }
+  const originalFilename = safeUploadName(fileEntry.name, "upload.bin");
 
   try {
     const result = await createPublicSubmission(getDb(), getBlobStore(), {

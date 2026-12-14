@@ -13,6 +13,8 @@ import { getPublishedSong } from "@/server/queries/public-song";
 
 export const instant = false;
 
+const SONG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type PageProps = {
   params: Promise<{ id: string }>;
 };
@@ -39,14 +41,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PublicSongPage({ params }: PageProps) {
   const { id } = await params;
-  const song = await loadSong(id);
+  const db = getDb();
+  // The song and its artist are asked for together: one trip to the database fewer.
+  const [song, artist] = await Promise.all([
+    loadSong(id),
+    SONG_ID.test(id) ? getSongArtist(db, id) : null,
+  ]);
   if (!song) {
     notFound();
   }
 
-  const db = getDb();
   const content = parseSongContent(song.contentJson);
-  const artist = await getSongArtist(db, song.id);
   const artistId = artist?.id ?? null;
   const [moreByArtist, similar] = await Promise.all([
     artistId ? listMoreByArtist(db, artistId, song.id) : [],

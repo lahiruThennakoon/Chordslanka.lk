@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  index,
   integer,
   jsonb,
   pgTable,
@@ -43,4 +45,10 @@ export const songs = pgTable("songs", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
-}, (table) => [uniqueIndex("songs_source_id_uidx").on(table.sourceId)]);
+}, (table) => [
+  uniqueIndex("songs_source_id_uidx").on(table.sourceId),
+  // These exist in the database from the SQL migrations; declared here so a schema sync never drops them.
+  index("songs_published_title_lower_idx").on(sql`lower(${table.title})`).where(sql`status = 'published'`),
+  index("songs_status_updated_idx").on(table.status, table.updatedAt),
+  index("songs_published_created_idx").on(table.createdAt.desc()).where(sql`status = 'published'`),
+]);
