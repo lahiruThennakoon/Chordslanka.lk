@@ -66,7 +66,7 @@ export default async function ArtistPage({ params }: PageProps) {
               ) : (
                 artist.photoCredit
               )}
-              , via Wikimedia Commons
+              {artist.photoUrl.includes("wikimedia.org") ? ", via Wikimedia Commons" : null}
             </p>
           ) : null}
         </div>

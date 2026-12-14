@@ -31,6 +31,9 @@ export default async function AdminLayout({
                 <Link href="/admin/songs" className="rounded-md px-2 py-2 hover:bg-zinc-100 hover:text-zinc-900">
                   Songs
                 </Link>
+                <Link href="/admin/artists" className="rounded-md px-2 py-2 hover:bg-zinc-100 hover:text-zinc-900">
+                  Artists
+                </Link>
                 <Link href="/admin/inbox" className="rounded-md px-2 py-2 hover:bg-zinc-100 hover:text-zinc-900">
                   Inbox
                 </Link>
