@@ -26,7 +26,7 @@ import { transposeChordRow } from "@/lib/transpose";
 const DEFAULT_FONT_PX = 17;
 const MIN_FONT_PX = 12;
 const MAX_FONT_PX = 28;
-const DEFAULT_SPEED = 4;
+const DEFAULT_SPEED = 2;
 const MAX_SPEED = 10;
 /** A player's favourite shapes are used up to this fret; higher, the easiest capo is. */
 const MAX_PERSONAL_FRET = 5;
