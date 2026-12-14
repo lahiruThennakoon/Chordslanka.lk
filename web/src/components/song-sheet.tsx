@@ -441,14 +441,33 @@ export function SongSheet({
 
       <article
         ref={sheetRef}
-        className={`mt-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-8 print:static print:mt-6 print:w-auto print:translate-x-0 print:border-0 print:p-0 print:shadow-none ${
+        // The sheet is the page's main thing: a gold top edge, a labelled
+        // header and a deeper shadow set it apart from the tools around it.
+        className={`mt-5 overflow-hidden rounded-2xl border border-zinc-300 border-t-4 border-t-accent bg-white shadow-lg shadow-zinc-900/10 print:static print:mt-6 print:w-auto print:translate-x-0 print:overflow-visible print:border-0 print:shadow-none ${
           // Two columns need more room than the reading width gives.
           columns
             ? "lg:relative lg:left-1/2 lg:w-[min(76rem,calc(100vw-3rem))] lg:-translate-x-1/2"
             : ""
         }`}
       >
-        <ChordSheet lines={shown} size="reading" fontSizePx={fontPx} columns={columns} />
+        <header className="flex items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 sm:px-8 print:hidden">
+          <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
+              <path d="M6 12.5V3.5l7-1.5v9" />
+              <circle cx="4" cy="12.5" r="2" />
+              <circle cx="11" cy="11" r="2" />
+            </svg>
+            Chords &amp; lyrics
+          </h2>
+          <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+            <span className="font-mono font-semibold text-rose-700">Am</span> chord
+            <span aria-hidden className="mx-0.5 text-zinc-300">·</span>
+            <span className="font-lyric text-zinc-900">words</span>
+          </p>
+        </header>
+        <div className="p-4 sm:p-8 print:p-0">
+          <ChordSheet lines={shown} size="reading" fontSizePx={fontPx} columns={columns} />
+        </div>
       </article>
     </>
   );
