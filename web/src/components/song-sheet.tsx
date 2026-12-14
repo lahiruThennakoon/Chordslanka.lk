@@ -41,7 +41,43 @@ const groupClass =
   "flex items-stretch divide-x divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50";
 /** One square control inside a group. */
 const segmentClass =
-  "flex h-10 w-10 items-center justify-center font-semibold text-zinc-800 enabled:hover:bg-zinc-100 disabled:text-zinc-300";
+  "flex h-10 w-10 items-center justify-center font-semibold text-zinc-700 transition-colors enabled:hover:bg-accent/15 enabled:hover:text-zinc-900 enabled:active:bg-accent/25 disabled:text-zinc-300";
+
+/** Toolbar icons share one size and line weight so the row reads as a set. */
+function ToolIcon({ children, size = 18 }: { children: React.ReactNode; size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      width={size}
+      height={size}
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+const MinusIcon = () => (
+  <ToolIcon>
+    <path d="M4.5 10h11" />
+  </ToolIcon>
+);
+const PlusIcon = () => (
+  <ToolIcon>
+    <path d="M4.5 10h11M10 4.5v11" />
+  </ToolIcon>
+);
+/** A letter with a small minus or plus beside it: smaller and larger text. */
+const TextSizeIcon = ({ larger }: { larger: boolean }) => (
+  <ToolIcon size={20}>
+    <path d="M2.5 15.5 7 4.5l4.5 11M4 12h6" />
+    <path d={larger ? "M13.5 7.5h5M16 5v5" : "M13.5 7.5h5"} />
+  </ToolIcon>
+);
 const statClass = "rounded-xl border border-zinc-200 bg-white px-4 py-2";
 const labelClass =
   "text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500";
@@ -293,7 +329,7 @@ export function SongSheet({
             title="Transpose down"
             className={segmentClass}
           >
-            −
+            <MinusIcon />
           </button>
           <button
             type="button"
@@ -319,7 +355,7 @@ export function SongSheet({
             title="Transpose up"
             className={segmentClass}
           >
-            +
+            <PlusIcon />
           </button>
         </div>
 
@@ -330,9 +366,9 @@ export function SongSheet({
             disabled={fontPx <= MIN_FONT_PX}
             aria-label="Smaller text"
             title="Smaller text"
-            className={`${segmentClass} text-xs`}
+            className={segmentClass}
           >
-            A
+            <TextSizeIcon larger={false} />
           </button>
           <button
             type="button"
@@ -353,9 +389,9 @@ export function SongSheet({
             disabled={fontPx >= MAX_FONT_PX}
             aria-label="Larger text"
             title="Larger text"
-            className={`${segmentClass} text-lg`}
+            className={segmentClass}
           >
-            A
+            <TextSizeIcon larger />
           </button>
         </div>
 
@@ -371,10 +407,10 @@ export function SongSheet({
               columns ? "!bg-accent !text-onaccent hover:!bg-accent-strong" : ""
             }`}
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
-              <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
-              <path d="M8 2.75v10.5" />
-            </svg>
+            <ToolIcon>
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
+              <path d="M10 3.5v13M5.5 7.5h1.5M5.5 10.5h1.5M13 7.5h1.5M13 10.5h1.5" />
+            </ToolIcon>
           </button>
           <button
             type="button"
@@ -383,10 +419,10 @@ export function SongSheet({
             title="Print"
             className={segmentClass}
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
-              <path d="M4.5 6V2.5h7V6M4.5 11.5h-2v-5h11v5h-2" />
-              <rect x="4.5" y="9.5" width="7" height="4" />
-            </svg>
+            <ToolIcon>
+              <path d="M6 7V3h8v4M6 14H4.5A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7h11A1.5 1.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14" />
+              <path d="M6 11.5h8V17H6zM13.800 9.800h.01" />
+            </ToolIcon>
           </button>
         </div>
 
@@ -401,7 +437,7 @@ export function SongSheet({
             aria-pressed={scrolling}
             className="flex h-10 items-center justify-center gap-2 bg-accent px-4 text-sm font-semibold text-onaccent hover:bg-accent-strong max-sm:flex-1"
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="currentColor">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden fill="currentColor">
               {scrolling ? (
                 <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" />
               ) : (
@@ -418,7 +454,7 @@ export function SongSheet({
             title="Slower"
             className={segmentClass}
           >
-            −
+            <MinusIcon />
           </button>
           <span className="flex h-10 min-w-11 flex-col items-center justify-center px-1.5 leading-none">
             <span className="text-sm font-bold tabular-nums text-zinc-900">{speed}</span>
@@ -434,7 +470,7 @@ export function SongSheet({
             title="Faster"
             className={segmentClass}
           >
-            +
+            <PlusIcon />
           </button>
         </div>
       </div>
