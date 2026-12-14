@@ -43,6 +43,13 @@ export function SignInForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const missingSettings = [
+    envStatus.hasDatabaseUrl ? null : "DATABASE_URL",
+    envStatus.hasAuthSecret ? null : "AUTH_SECRET",
+    envStatus.hasResendKey ? null : "RESEND_API_KEY",
+    envStatus.authUrl ? null : "AUTH_URL",
+  ].filter((name): name is string => name !== null);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -120,16 +127,11 @@ export function SignInForm({
           Allowlisted admin from env: {configuredAdminEmail}
         </p>
       ) : null}
-      {envStatus.isProduction ? (
-        <ul className="text-xs text-zinc-500">
-          <li>DATABASE_URL: {envStatus.hasDatabaseUrl ? "set" : "missing"}</li>
-          <li>AUTH_SECRET: {envStatus.hasAuthSecret ? "set" : "missing"}</li>
-          <li>RESEND_API_KEY: {envStatus.hasResendKey ? "set" : "missing"}</li>
-          <li>
-            AUTH_URL: {envStatus.authUrl ?? "missing (required on Vercel)"}
-          </li>
-          <li>EMAIL_FROM: {envStatus.emailFrom}</li>
-        </ul>
+      {/* Visitors see nothing about the setup unless a required setting is absent. */}
+      {envStatus.isProduction && missingSettings.length > 0 ? (
+        <p className="text-xs text-red-600">
+          Sign-in is not fully set up. Missing on the server: {missingSettings.join(", ")}.
+        </p>
       ) : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <button

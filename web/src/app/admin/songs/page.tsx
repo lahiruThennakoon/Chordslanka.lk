@@ -53,17 +53,23 @@ export default async function AdminSongsPage() {
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-medium uppercase tracking-wide text-zinc-500">
               <tr>
                 <th className="px-3 py-2">Title</th>
-                <th className="px-3 py-2">Artist</th>
+                <th className="px-3 py-2 max-sm:hidden">Artist</th>
                 <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Updated</th>
+                <th className="px-3 py-2 max-sm:hidden">Updated</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {songs.map((song) => (
                 <tr key={song.id} className="hover:bg-zinc-50">
-                  <td className="px-3 py-2 font-medium">{song.title}</td>
-                  <td className="px-3 py-2 text-zinc-600">
+                  <td className="px-3 py-2 font-medium">
+                    {song.title}
+                    {/* On a phone the artist sits under the title instead of in its own column. */}
+                    <span className="block text-xs font-normal text-zinc-500 sm:hidden">
+                      {song.artistDisplayName ?? "—"}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-zinc-600 max-sm:hidden">
                     {song.artistDisplayName ?? "—"}
                   </td>
                   <td className="px-3 py-2">
@@ -77,14 +83,14 @@ export default async function AdminSongsPage() {
                       {statusLabel(song.status)}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-zinc-500">
+                  <td className="px-3 py-2 text-zinc-500 max-sm:hidden">
                     {song.updatedAt.toLocaleDateString("en-LK", {
                       year: "numeric",
                       month: "short",
                       day: "numeric",
                     })}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
                     <Link
                       href={`/admin/songs/${song.id}`}
                       className="text-zinc-800 underline hover:no-underline"
