@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { CATALOG_TAG } from "@/server/queries/cached";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
 import type { SongContent } from "@/lib/song-content";
@@ -32,6 +33,8 @@ export async function createTypedSongAction(input: {
 
   if (result.ok) {
     revalidatePath("/admin/songs");
+    // The home page and the lists are kept ready-made; this has them rebuilt.
+    revalidateTag(CATALOG_TAG, "max");
     if (input.status === "published") revalidatePath(`/songs/${result.songId}`);
   }
   return result;

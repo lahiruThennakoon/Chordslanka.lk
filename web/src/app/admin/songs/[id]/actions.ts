@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { CATALOG_TAG } from "@/server/queries/cached";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
 import {
@@ -42,6 +43,8 @@ export async function saveSongEditorAction(
   if (result.ok) {
     revalidatePath(`/admin/songs/${songId}`);
     revalidatePath(`/songs/${songId}`);
+    // The home page and the lists are kept ready-made; this has them rebuilt.
+    revalidateTag(CATALOG_TAG, "max");
     return { ok: true as const };
   }
   return result;

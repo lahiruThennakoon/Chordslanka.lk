@@ -1,20 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import logoPick from "@/assets/brand/logo-pick.png";
-import { getDb } from "@/db";
 import { ArtistSearch } from "@/components/site/artist-search";
 import { EmptyState, SectionHeading } from "@/components/site/site-shell";
 import { ArtistChips, LetterStrip, SongGrid, SongRows } from "@/components/site/song-list";
-import {
-  countSongsByLetter,
-  getCatalogCounts,
-  LETTERS,
-  listRecentSongs,
-  listTopArtists,
-  listTopSongs,
-} from "@/server/queries/catalog";
-
-export const instant = false;
+import { getHomeData } from "@/server/queries/cached";
+import { LETTERS } from "@/server/queries/catalog";
 
 const FEATURES = [
   { title: "Transpose", text: "Move any song to the key that suits your voice." },
@@ -24,14 +15,7 @@ const FEATURES = [
 ];
 
 export default async function Home() {
-  const db = getDb();
-  const [top, recent, artists, letters, counts] = await Promise.all([
-    listTopSongs(db, { limit: 8 }),
-    listRecentSongs(db, 14),
-    listTopArtists(db, { limit: 12 }),
-    countSongsByLetter(db),
-    getCatalogCounts(db),
-  ]);
+  const { top, recent, artists, letters, counts } = await getHomeData();
 
   return (
     <div className="space-y-14">

@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp, { type Sharp } from "sharp";
 
 const MAX_WIDTH_PX = 2400;
 
@@ -27,7 +27,7 @@ export async function optimizeImageBufferForVision(
   return { buffer: png, mimeType: "image/png" };
 }
 
-function enhanceForOcr(pipeline: sharp.Sharp): sharp.Sharp {
+function enhanceForOcr(pipeline: Sharp): Sharp {
   return pipeline.grayscale().normalize().sharpen({ sigma: 1.2 });
 }
 
@@ -45,7 +45,7 @@ function getTesseractTargetWidth(): number {
   return process.env.VERCEL ? 3000 : 4000;
 }
 
-function enhanceForTesseract(pipeline: sharp.Sharp): sharp.Sharp {
+function enhanceForTesseract(pipeline: Sharp): Sharp {
   return pipeline
     .grayscale()
     .normalize()

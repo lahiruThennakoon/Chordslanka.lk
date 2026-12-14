@@ -238,7 +238,7 @@ export function SongSheet({
                 if (value.startsWith("fret:")) setCustomFret(Number(value.slice(5)));
                 else chooseMode(value as CapoMode);
               }}
-              className="-ml-1 cursor-pointer rounded-md bg-transparent py-0.5 pl-1 pr-1 font-semibold text-zinc-900 outline-none hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-rose-600"
+              className="h-9 max-w-full cursor-pointer rounded-lg border border-zinc-300 bg-zinc-50 pl-2.5 pr-1.5 font-semibold text-zinc-900 shadow-sm outline-none transition-colors hover:border-accent hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-rose-600"
             >
               {modes.map((option) => (
                 <option key={option.mode} value={option.mode} className="bg-white text-zinc-900">

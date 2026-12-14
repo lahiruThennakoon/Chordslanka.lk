@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import { getDb } from "@/db";
 import { EmptyState, PageHeading, SectionHeading } from "@/components/site/site-shell";
 import { ArtistChips, SongRows } from "@/components/site/song-list";
-import { listTopArtists, listTopSongs } from "@/server/queries/catalog";
-
-export const instant = false;
+import { getTopData } from "@/server/queries/cached";
 
 export const metadata: Metadata = {
   title: "Most played this week",
@@ -12,11 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function TopPage() {
-  const db = getDb();
-  const [songs, artists] = await Promise.all([
-    listTopSongs(db, { limit: 50 }),
-    listTopArtists(db, { limit: 12 }),
-  ]);
+  const { songs, artists } = await getTopData();
 
   return (
     <>

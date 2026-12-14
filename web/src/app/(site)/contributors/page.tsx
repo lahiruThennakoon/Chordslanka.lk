@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getDb } from "@/db";
 import { EmptyState, PageHeading } from "@/components/site/site-shell";
 import { Avatar } from "@/components/site/tiles";
-import { listContributors } from "@/server/queries/catalog";
-
-export const instant = false;
+import { getContributors } from "@/server/queries/cached";
 
 export const metadata: Metadata = {
   title: "Contributors",
@@ -13,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ContributorsPage() {
-  const contributors = await listContributors(getDb());
+  const contributors = await getContributors();
   return (
     <>
       <PageHeading

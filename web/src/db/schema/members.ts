@@ -61,3 +61,17 @@ export const memberFavorites = pgTable(
     index("member_favorites_category_idx").on(table.categoryId).where(sql`category_id IS NOT NULL`),
   ],
 );
+
+/** A link sent by email that lets its holder choose a new password, once, for a short while. Only its hash is kept. */
+export const memberPasswordResets = pgTable(
+  "member_password_resets",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("member_password_resets_member_idx").on(table.memberId)],
+);

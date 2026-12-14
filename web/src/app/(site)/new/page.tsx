@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import { getDb } from "@/db";
 import { EmptyState, PageHeading } from "@/components/site/site-shell";
 import { SongRows } from "@/components/site/song-list";
-import { listRecentSongs } from "@/server/queries/catalog";
-
-export const instant = false;
+import { getRecentSongs } from "@/server/queries/cached";
 
 export const metadata: Metadata = {
   title: "Recently added",
@@ -12,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NewPage() {
-  const songs = await listRecentSongs(getDb(), 50);
+  const songs = await getRecentSongs();
   return (
     <>
       <PageHeading eyebrow="Fresh" title="Recently added" lead="The latest 50 sheets, newest first." />

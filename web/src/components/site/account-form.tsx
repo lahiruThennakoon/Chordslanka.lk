@@ -86,9 +86,15 @@ export function AccountForm({ mode, next }: { mode: "signin" | "signup"; next: s
         />
         {mode === "signup" ? (
           <p className="mt-1.5 text-xs text-zinc-500">
-            At least {MIN_PASSWORD_LENGTH} characters. Keep it safe: there is no password reset by email yet.
+            At least {MIN_PASSWORD_LENGTH} characters.
           </p>
-        ) : null}
+        ) : (
+          <p className="mt-1.5 text-right text-sm">
+            <Link href="/forgot-password" className="font-medium text-rose-700 underline">
+              Forgot your password?
+            </Link>
+          </p>
+        )}
       </div>
       <p role="alert" className="text-sm font-medium text-rose-700">
         {state.status === "error" ? state.message : null}

@@ -1,7 +1,8 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { CATALOG_TAG } from "@/server/queries/cached";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
 import { submissions } from "@/db/schema";
@@ -64,6 +65,8 @@ export async function approveSubmissionAction(
       by: session.user!.email,
     });
     revalidatePath("/admin/queue");
+    // The home page and the lists are kept ready-made; this has them rebuilt.
+    revalidateTag(CATALOG_TAG, "max");
     return { ok: true as const, songId: result.songId };
   }
 

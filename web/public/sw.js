@@ -8,7 +8,7 @@
  * - Nothing private is kept: the admin area, the API, sign-in pages and
  *   anything that is not a plain GET are left alone.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `chordslanka-pages-${VERSION}`;
 const STATIC = `chordslanka-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -54,7 +54,9 @@ const isPrivate = (url) =>
   url.pathname.startsWith("/admin") ||
   url.pathname.startsWith("/api") ||
   url.pathname.startsWith("/signin") ||
-  url.pathname.startsWith("/signup");
+  url.pathname.startsWith("/signup") ||
+  url.pathname.startsWith("/forgot-password") ||
+  url.pathname.startsWith("/reset-password");
 
 async function page(event, request, url) {
   // One copy per page, whatever query string it was opened with.

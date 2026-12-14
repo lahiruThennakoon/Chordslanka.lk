@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { EmptyState, PageHeading, SectionHeading } from "@/components/site/site-shell";
 import { ArtistChips, SongRows } from "@/components/site/song-list";
 import { searchCatalog } from "@/server/queries/catalog";
+import { searchAllowed } from "@/server/search-limit";
 
 export const instant = false;
 
@@ -14,8 +15,10 @@ type PageProps = { searchParams: Promise<{ q?: string }> };
 export default async function SearchPage({ searchParams }: PageProps) {
   const { q: rawQ } = await searchParams;
   const q = rawQ?.trim() ?? "";
-  const results =
-    q.length >= 2 ? await searchCatalog(getDb(), q) : { songs: [], artists: [] };
+  const empty = { songs: [], artists: [] };
+  const [allowed, found] =
+    q.length >= 2 ? await Promise.all([searchAllowed(), searchCatalog(getDb(), q)]) : [true, empty];
+  const results = allowed ? found : empty;
   const nothing = results.songs.length === 0 && results.artists.length === 0;
 
   return (
