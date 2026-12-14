@@ -165,7 +165,9 @@ export function SongSheet({
 
     // Auto-scroll covers the lyrics and nothing else. The sheet has ended once
     // its last line is on screen.
-    const ended = () => sheet.getBoundingClientRect().bottom <= window.innerHeight - 16;
+    // The bar for stepping through a favourites category covers the foot of the window.
+    const covered = () => document.querySelector<HTMLElement>("[data-setlist-bar]")?.offsetHeight ?? 0;
+    const ended = () => sheet.getBoundingClientRect().bottom <= window.innerHeight - covered() - 16;
 
     // Start with the first line just under the tools, unless the player is
     // already part-way through the lyrics.

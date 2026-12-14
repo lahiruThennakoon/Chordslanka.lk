@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { toggleFavorite, useFavorites, type Favorite } from "@/lib/favorites";
+import {
+  createCategory,
+  moveFavorite,
+  toggleFavorite,
+  useFavoriteCategories,
+  useFavorites,
+  type Favorite,
+} from "@/lib/favorites";
 
 const actionClass =
   "flex h-10 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm font-medium text-zinc-800 hover:border-rose-300 hover:text-rose-700";
@@ -24,6 +31,39 @@ function FavoriteButton({ song }: { song: Favorite }) {
       </svg>
       {saved ? "Saved" : "Save"}
     </button>
+  );
+}
+
+const NEW_CATEGORY = "new";
+
+/** For a saved song: which category it is filed under. */
+function CategoryPicker({ songId }: { songId: string }) {
+  const saved = useFavorites().find((entry) => entry.id === songId);
+  const categories = useFavoriteCategories();
+  if (!saved) return null;
+  const current = categories.some((category) => category.id === saved.categoryId) ? saved.categoryId! : "";
+
+  return (
+    <select
+      aria-label="Favourites category"
+      value={current}
+      onChange={(event) => {
+        const value = event.target.value;
+        if (value !== NEW_CATEGORY) return moveFavorite(songId, value || null);
+        const name = window.prompt("Name the new category");
+        const id = name ? createCategory(name) : null;
+        if (id) moveFavorite(songId, id);
+      }}
+      className="h-10 max-w-[10rem] rounded-lg border border-zinc-300 bg-white px-2 text-sm text-zinc-800"
+    >
+      <option value="">No category</option>
+      {categories.map((category) => (
+        <option key={category.id} value={category.id}>
+          {category.name}
+        </option>
+      ))}
+      <option value={NEW_CATEGORY}>New category…</option>
+    </select>
   );
 }
 
@@ -71,8 +111,9 @@ function ShareButton({ title }: { title: string }) {
 /** Save and share, beside the song title. */
 export function SongActions({ song }: { song: Favorite }) {
   return (
-    <div className="flex gap-2 print:hidden">
+    <div className="flex flex-wrap gap-2 print:hidden">
       <FavoriteButton song={song} />
+      <CategoryPicker songId={song.id} />
       <ShareButton title={song.title} />
     </div>
   );

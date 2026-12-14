@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import logoFlag from "@/assets/brand/logo-flag.png";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -93,6 +95,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           <SearchBox className="order-3 w-full md:order-none md:w-auto md:min-w-52 md:flex-1" />
           <div className="ml-auto flex items-center gap-2 md:ml-0">
             <ThemeToggle />
+            <AccountMenu />
             <Link
               href="/upload"
               className="flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-semibold text-onaccent hover:bg-accent-strong"
@@ -102,6 +105,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      <InstallPrompt />
 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
         {children}

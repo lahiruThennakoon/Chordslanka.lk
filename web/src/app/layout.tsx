@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Sinhala } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { siteUrl } from "@/lib/site-url";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-boot";
-import { Providers } from "./providers";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,7 +31,10 @@ export const metadata: Metadata = {
   description:
     "Sinhala song chords and lyrics. Transpose to your key, see guitar and keyboard shapes, and auto-scroll while you play.",
   openGraph: { siteName: "Chordslanka", type: "website" },
+  appleWebApp: { capable: true, title: "Chordslanka", statusBarStyle: "black-translucent" },
 };
+
+export const viewport: Viewport = { themeColor: "#0e0c12" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ReportSongForm } from "@/components/site/inbox-forms";
 import { SectionHeading } from "@/components/site/site-shell";
 import { SongActions, ViewPing } from "@/components/site/song-actions";
+import { SetlistBar } from "@/components/site/setlist-bar";
 import { SongGrid } from "@/components/site/song-list";
 import { Avatar, KeyBadge } from "@/components/site/tiles";
 import { SongSheet } from "@/components/song-sheet";
@@ -152,6 +153,7 @@ export function SongView({
           ) : null}
         </div>
       ) : null}
+      <SetlistBar songId={id} />
     </>
   );
 }

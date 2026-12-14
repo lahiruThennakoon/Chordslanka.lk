@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { getDb } from "@/db";
 import { EmptyState, SectionHeading } from "@/components/site/site-shell";
 import { Avatar } from "@/components/site/tiles";
@@ -11,9 +12,13 @@ export const instant = false;
 
 type PageProps = { params: Promise<{ id: string }> };
 
+const ARTIST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The title tag and the page both need the artist; ask once. */
+const loadArtist = cache((id: string) => getArtist(getDb(), id));
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const artist = await getArtist(getDb(), id);
+  const artist = await loadArtist(id);
   if (!artist) return {};
   return {
     title: `${artist.name} chords and lyrics`,
@@ -24,11 +29,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ArtistPage({ params }: PageProps) {
   const { id } = await params;
-  const db = getDb();
-  const artist = await getArtist(db, id);
+  if (!ARTIST_ID.test(id)) notFound();
+  const [artist, songs] = await Promise.all([loadArtist(id), listSongsByArtist(getDb(), id)]);
   if (!artist) notFound();
 
-  const songs = await listSongsByArtist(db, artist.id);
   const plays = songs.reduce((sum, song) => sum + song.views, 0);
   const popular = songs
     .filter((song) => song.views > 0)

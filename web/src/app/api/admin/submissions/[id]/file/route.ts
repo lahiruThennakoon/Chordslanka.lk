@@ -4,6 +4,9 @@ import { getDb } from "@/db";
 import { submissionFiles, submissions } from "@/db/schema";
 import { requireAdminSession } from "@/lib/admin-api";
 import { getBlobStore } from "@/lib/storage";
+import { servedType } from "@/lib/upload/file-type";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -12,6 +15,9 @@ export async function GET(_request: Request, context: RouteContext) {
   if (response) return response;
 
   const { id } = await context.params;
+  if (!UUID.test(id)) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
   const db = getDb();
 
   const sub = await db
@@ -41,18 +47,24 @@ export async function GET(_request: Request, context: RouteContext) {
   const url = new URL(_request.url);
   const forceDownload = url.searchParams.get("download") === "1";
   const safeName = file.originalFilename.replace(/[^\w.\- ()]/g, "_");
-  const inline =
-    !forceDownload &&
-    (file.mimeType.startsWith("text/") ||
-      file.mimeType.startsWith("image/") ||
-      file.mimeType === "application/pdf");
+  // Files come from strangers. Only pictures, PDFs and plain text are shown in
+  // place; anything else, a web page or an SVG above all, is download-only.
+  const served = servedType(file.mimeType);
+  const inline = !forceDownload && served.inline;
   const disposition = inline
     ? `inline; filename="${safeName}"`
     : `attachment; filename="${safeName}"`;
 
   return new NextResponse(new Uint8Array(data), {
     headers: {
-      "Content-Type": file.mimeType,
+      "Content-Type": inline ? served.contentType : "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
+      // Nothing in the file may run or load anything. A PDF is left to the
+      // browser's own viewer, which a sandbox would switch off.
+      "Content-Security-Policy":
+        served.contentType === "application/pdf"
+          ? "default-src 'none'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'"
+          : "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'self'",
       "Content-Disposition": disposition,
       "Content-Length": String(data.length),
       "Cache-Control": "private, no-store",

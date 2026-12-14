@@ -32,11 +32,72 @@ const OCR_RUNTIME_FILES = [
   "./node_modules/webidl-conversions/**/*",
 ];
 
+/**
+ * What a page may load and from where. Scripts and styles written into the
+ * page are allowed because the framework and the theme switch need them; what
+ * this stops is anything loaded from, sent to, or framed by another site.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline'",
+  // Artist photos come from Wikimedia, which answers from more than one of its own addresses.
+  "img-src 'self' data: blob: https://upload.wikimedia.org https://*.wikimedia.org",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-src 'self' blob: https://challenges.cloudflare.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+/** Sent with every response. */
+const SECURITY_HEADERS = [
+  // Browsers must not guess a file's type from its contents.
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // No other site may put these pages in a frame. (The admin editor frames its own file preview.)
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  // Other sites learn which site a visitor came from, not which page.
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // The site uses none of these device features.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers:
+          // Development tooling needs eval and a live-reload socket, so the policy is for the built site.
+          process.env.NODE_ENV === "production"
+            ? [...SECURITY_HEADERS, { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }]
+            : SECURITY_HEADERS,
+      },
+      {
+        // Always asked for afresh, so a new version of the worker is picked up at once.
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
   serverExternalPackages: ["@hyzyla/pdfium", "sharp", "tesseract.js"],
   outputFileTracingIncludes: {
     // Every route that can run an extraction lives under one of these.
-    "/api/**": OCR_RUNTIME_FILES,
+    // Not "/api/**": the play counter and sign-in have no use for an OCR engine.
+    "/api/upload": OCR_RUNTIME_FILES,
+    "/api/cron/**": OCR_RUNTIME_FILES,
+    "/api/admin/**": OCR_RUNTIME_FILES,
     "/admin/**": OCR_RUNTIME_FILES,
   },
   cacheComponents: true,

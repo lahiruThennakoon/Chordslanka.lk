@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { getDb } from "@/db";
 import { songFeedback, songRequests, songs } from "@/db/schema";
 import { inboxErrorText, parseSongFeedback, parseSongRequest } from "@/lib/inbox-input";
+import { clientIpFrom } from "@/lib/http/client-ip";
 import { checkUploadRateLimit } from "@/lib/rate-limit/upload";
 
 export type InboxFormState =
@@ -30,9 +31,7 @@ const trapped = (form: FormData) => String(form.get("website") ?? "") !== "";
 
 /** Messages share one allowance per address, kept apart from song uploads. */
 async function allowed(): Promise<boolean> {
-  const list = await headers();
-  const ip =
-    list.get("x-forwarded-for")?.split(",")[0]?.trim() || list.get("x-real-ip")?.trim() || "unknown";
+  const ip = clientIpFrom(await headers());
   const result = await checkUploadRateLimit(getDb(), `inbox:${ip}`);
   return result.ok;
 }

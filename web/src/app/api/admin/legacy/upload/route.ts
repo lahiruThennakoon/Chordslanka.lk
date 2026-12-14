@@ -5,6 +5,7 @@ import { getBlobStore } from "@/lib/storage";
 import { createLegacySubmission } from "@/server/services/create-legacy-submission";
 import { scheduleExtraction } from "@/server/services/schedule-extraction";
 import { parseLegacyFilename } from "@/lib/legacy-import";
+import { safeUploadName, sniffUpload } from "@/lib/upload/file-type";
 import {
   MAX_UPLOAD_BYTES,
   legacyUploadFieldsSchema,
@@ -45,6 +46,10 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await fileEntry.arrayBuffer());
+  const mimeType = sniffUpload(buffer);
+  if (!mimeType) {
+    return NextResponse.json({ error: "unsupported_file" }, { status: 415 });
+  }
   const fromName = parseLegacyFilename(fileEntry.name);
 
   const result = await createLegacySubmission(getDb(), getBlobStore(), {
@@ -53,8 +58,8 @@ export async function POST(request: Request) {
     contributorName: fields.data.contributorName,
     file: {
       buffer,
-      mimeType: fileEntry.type || "application/octet-stream",
-      originalFilename: fileEntry.name || "legacy-upload",
+      mimeType,
+      originalFilename: safeUploadName(fileEntry.name, "legacy-upload"),
       sizeBytes: fileEntry.size,
     },
   });
