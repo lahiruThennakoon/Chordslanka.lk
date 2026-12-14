@@ -21,7 +21,7 @@ const OWNER_KEY = "chordslanka:favorites-owner";
 export type MemberState =
   | { status: "unknown" }
   | { status: "guest" }
-  | { status: "member"; name: string };
+  | { status: "member"; name: string; email: string; emailVerified: boolean };
 
 const UNKNOWN: MemberState = { status: "unknown" };
 let state: MemberState = UNKNOWN;
@@ -121,7 +121,12 @@ async function load(): Promise<void> {
   replaceFavorites(account.favorites, account.categories);
   setOwner(account.member.id);
   setFavoriteSink(push);
-  set({ status: "member", name: account.member.name });
+  set({
+    status: "member",
+    name: account.member.name,
+    email: account.member.email,
+    emailVerified: account.member.emailVerified,
+  });
 }
 
 /** Find out who is signed in and bring their favourites here. Safe to call often. */

@@ -107,7 +107,8 @@ export async function resetPasswordAction(
     if (!memberId) return expired;
 
     const passwordHash = await hashPassword(password);
-    await withDbRetry(() => db.update(members).set({ passwordHash }).where(eq(members.id, memberId)));
+    await withDbRetry(() => // Only someone who can read the inbox gets this far, so the address is theirs.
+      db.update(members).set({ passwordHash, emailVerifiedAt: new Date() }).where(eq(members.id, memberId)));
     // Whoever knew the old password is signed out everywhere.
     await withDbRetry(() => db.delete(memberSessions).where(eq(memberSessions.memberId, memberId)));
     await startMemberSession(db, memberId);

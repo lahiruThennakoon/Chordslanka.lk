@@ -11,6 +11,7 @@ import { clientIpFrom } from "@/lib/http/client-ip";
 import { countAttempt } from "@/lib/rate-limit/attempts";
 import { checkUploadRateLimit } from "@/lib/rate-limit/upload";
 import { withDbRetry } from "@/server/db-retry";
+import { sendVerificationLink } from "@/server/email-verification";
 import { endMemberSession, getCurrentMember, startMemberSession } from "@/server/member-session";
 
 export type AccountFormState =
@@ -62,6 +63,10 @@ export async function signUpAction(_previous: AccountFormState, form: FormData):
     if (!created[0]) return failed("That email already has an account. Sign in instead.");
 
     await startMemberSession(db, created[0].id);
+    // The account works straight away; a mail that fails to go out can be asked for again.
+    await sendVerificationLink(db, created[0].id, email).catch((error) => {
+      console.error("[account] confirmation email failed:", error);
+    });
     return OK;
   } catch (error) {
     console.error("[account] sign-up failed:", error);
@@ -119,7 +124,7 @@ export async function signOutAction(): Promise<void> {
 }
 
 export type AccountState = {
-  member: { id: string; name: string } | null;
+  member: { id: string; name: string; email: string; emailVerified: boolean } | null;
   favorites: Favorite[];
   categories: FavoriteCategory[];
 };
@@ -169,7 +174,7 @@ async function loadAccount(guestFavorites: unknown, guestCategories: unknown): P
       listCategories(db, member.id),
       listFavorites(db, member.id),
     ]);
-    return { member: { id: member.id, name: member.name }, favorites, categories };
+    return { member, favorites, categories };
   }
 
   let categories = await listCategories(db, member.id);
@@ -213,7 +218,7 @@ async function loadAccount(guestFavorites: unknown, guestCategories: unknown): P
   }
 
   const favorites = await listFavorites(db, member.id);
-  return { member: { id: member.id, name: member.name }, favorites, categories };
+  return { member, favorites, categories };
 }
 
 async function listFavorites(db: ReturnType<typeof getDb>, memberId: string): Promise<Favorite[]> {

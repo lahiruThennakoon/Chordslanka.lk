@@ -17,6 +17,7 @@ import {
   type Favorite,
   type FavoriteCategory,
 } from "@/lib/favorites";
+import { resendVerificationAction, type ResendResult } from "@/app/(site)/verify-actions";
 import { useMember } from "@/lib/member";
 
 const smallButton =
@@ -24,14 +25,53 @@ const smallButton =
 const inputClass =
   "h-10 min-w-0 flex-1 basis-48 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none focus:border-rose-400 sm:text-sm";
 
+/** A nudge for a member who has not yet opened the link sent to their inbox. */
+function ConfirmEmail({ email }: { email: string }) {
+  const [result, setResult] = useState<ResendResult | "sending" | null>(null);
+  const said =
+    result === "sent"
+      ? "Sent. Look in your inbox, and the spam folder."
+      : result === "wait"
+        ? "We have sent a few already. Try again in an hour."
+        : result === "failed"
+          ? "That could not be sent just now. Try again later."
+          : null;
+  return (
+    <div className="mb-4 rounded-xl border border-accent/60 bg-accent/10 px-4 py-3 text-sm text-zinc-800">
+      <p>
+        <span className="font-semibold">Confirm your email.</span> We sent a link to{" "}
+        <span className="break-all font-medium">{email}</span>. Opening it proves the address is yours, so you can
+        always get back into your account.
+      </p>
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          disabled={result === "sending"}
+          onClick={() => {
+            setResult("sending");
+            void resendVerificationAction().then(setResult, () => setResult("failed"));
+          }}
+          className="h-9 rounded-full border border-zinc-300 bg-white px-4 font-semibold text-zinc-900 hover:border-accent disabled:opacity-60"
+        >
+          {result === "sending" ? "Sending…" : "Send the link again"}
+        </button>
+        <span role="status">{said}</span>
+      </p>
+    </div>
+  );
+}
+
 /** Where the list is kept, and for a guest how to keep it everywhere. */
 function Where() {
   const member = useMember();
   if (member.status === "unknown") return null;
   return member.status === "member" ? (
-    <p className="mb-4 text-sm text-zinc-600">
-      Saved to your account, {member.name.split(" ")[0]}. They follow you wherever you sign in.
-    </p>
+    <>
+      <p className="mb-4 text-sm text-zinc-600">
+        Saved to your account, {member.name.split(" ")[0]}. They follow you wherever you sign in.
+      </p>
+      {member.emailVerified ? null : <ConfirmEmail email={member.email} />}
+    </>
   ) : (
     <p className="mb-4 rounded-xl border border-dashed border-zinc-300 px-4 py-3 text-sm text-zinc-600">
       These are kept in this browser only.{" "}

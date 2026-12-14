@@ -14,7 +14,7 @@ const COOKIE = "cl_member";
 const MARKER = "cl_m";
 const SESSION_DAYS = 30;
 
-export type CurrentMember = { id: string; name: string; email: string };
+export type CurrentMember = { id: string; name: string; email: string; emailVerified: boolean };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -57,13 +57,14 @@ export async function getCurrentMember(db: Db): Promise<CurrentMember | null> {
   if (!token || token.length > 200) return null;
   const rows = await withDbRetry(() =>
     db
-      .select({ id: members.id, name: members.name, email: members.email })
+      .select({ id: members.id, name: members.name, email: members.email, verifiedAt: members.emailVerifiedAt })
       .from(memberSessions)
       .innerJoin(members, eq(members.id, memberSessions.memberId))
       .where(and(eq(memberSessions.tokenHash, hashToken(token)), gt(memberSessions.expiresAt, new Date())))
       .limit(1),
   );
-  return rows[0] ?? null;
+  const row = rows[0];
+  return row ? { id: row.id, name: row.name, email: row.email, emailVerified: row.verifiedAt !== null } : null;
 }
 
 /** Sign this browser out, here and on the server. */

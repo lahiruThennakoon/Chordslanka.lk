@@ -14,6 +14,8 @@ export const members = pgTable("members", {
   passwordHash: text("password_hash").notNull(),
   /** Google's own id for this person, once they have signed in with Google. */
   googleSub: text("google_sub").unique("members_google_sub_uidx"),
+  /** When the member proved the address is theirs: by a link, a password reset, or Google. */
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -76,4 +78,18 @@ export const memberPasswordResets = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("member_password_resets_member_idx").on(table.memberId)],
+);
+
+/** A link sent by email that confirms the address belongs to the member. Only its hash is kept. */
+export const memberEmailVerifications = pgTable(
+  "member_email_verifications",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("member_email_verifications_member_idx").on(table.memberId)],
 );

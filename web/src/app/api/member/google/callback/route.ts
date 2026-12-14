@@ -68,6 +68,7 @@ export async function GET(request: NextRequest) {
             email: profile.email,
             passwordHash: await unusablePassword(),
             googleSub: profile.sub,
+            emailVerifiedAt: new Date(),
           })
           .onConflictDoNothing({ target: members.email })
           .returning({ id: members.id }),
@@ -77,19 +78,33 @@ export async function GET(request: NextRequest) {
 
     if (!memberId) {
       // The email already has a password account. Google has confirmed the
-      // address is this person's, and nobody ever confirmed it for whoever set
-      // the password, so that password and any browser signed in with it go.
-      const linked = await withDbRetry(async () =>
+      // address is this person's. If nobody ever confirmed it for whoever set
+      // the password, that password and any browser signed in with it go.
+      const existing = await withDbRetry(() =>
+        db
+          .select({ id: members.id, verifiedAt: members.emailVerifiedAt })
+          .from(members)
+          .where(eq(members.email, profile.email))
+          .limit(1),
+      );
+      const account = existing[0];
+      if (!account) return back("google");
+      const id = account.id;
+      const confirmed = account.verifiedAt !== null;
+      await withDbRetry(async () =>
         db
           .update(members)
-          .set({ googleSub: profile.sub, passwordHash: await unusablePassword() })
-          .where(eq(members.email, profile.email))
-          .returning({ id: members.id }),
+          .set({
+            googleSub: profile.sub,
+            emailVerifiedAt: account.verifiedAt ?? new Date(),
+            ...(confirmed ? {} : { passwordHash: await unusablePassword() }),
+          })
+          .where(eq(members.id, id)),
       );
-      memberId = linked[0]?.id;
-      if (!memberId) return back("google");
-      const id = memberId;
-      await withDbRetry(() => db.delete(memberSessions).where(eq(memberSessions.memberId, id)));
+      if (!confirmed) {
+        await withDbRetry(() => db.delete(memberSessions).where(eq(memberSessions.memberId, id)));
+      }
+      memberId = id;
     }
 
     await startMemberSession(db, memberId);

@@ -43,3 +43,42 @@ export async function sendPasswordResetEmail(to: string, link: string): Promise<
     return false;
   }
 }
+
+/** Send the link that confirms a new member's email address. Same rules as the reset email. */
+export async function sendVerificationEmail(to: string, link: string): Promise<boolean> {
+  if (isAuthDevelopment()) {
+    console.info("[account] Email confirmation link (dev):", link);
+    return true;
+  }
+  const apiKey = getResendApiKey();
+  if (!apiKey) {
+    console.error("[account] RESEND_API_KEY is not set; the confirmation email was not sent.");
+    return false;
+  }
+  try {
+    const { error } = await new Resend(apiKey).emails.send({
+      from: `Chordslanka <${getAuthEmailFrom()}>`,
+      to,
+      subject: "Confirm your email for Chordslanka",
+      text: [
+        "Welcome to Chordslanka.",
+        "",
+        "To confirm this is your email address, open this link within 24 hours:",
+        link,
+        "",
+        "If you did not create an account, ignore this email.",
+      ].join("\n"),
+      html: `<p>Welcome to Chordslanka.</p>
+<p><a href="${link}">Confirm your email address</a></p>
+<p>The link works once, for 24 hours. If you did not create an account, ignore this email.</p>`,
+    });
+    if (error) {
+      console.error("[account] Confirmation email was refused:", error);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("[account] Confirmation email failed:", error);
+    return false;
+  }
+}
