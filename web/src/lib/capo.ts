@@ -50,10 +50,11 @@ export function capoFrets(writtenCapo: number, currentFret = 0): number[] {
 }
 
 /**
- * How a player wants the chords: as written, at the easiest capo, with no
- * capo, in the shapes they have said they like, or at a fret they picked.
+ * How a player wants the chords: as written, at the easiest capo (their own
+ * favourite shapes, once they have named them), with no capo, or at a fret
+ * they picked.
  */
-export type CapoMode = "original" | "easy" | "none" | "shapes" | "custom";
+export type CapoMode = "original" | "easy" | "none" | "custom";
 
 /** Open-position shapes, by suffix, for each root that has one. 1 is easy; a half is playable but awkward. */
 const OPEN_SHAPES: Record<string, Record<string, number>> = {

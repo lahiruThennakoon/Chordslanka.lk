@@ -3,7 +3,7 @@ import type { CapoMode } from "@/lib/capo";
 
 const STORAGE_KEY = "chordslanka:capo-mode";
 /** A fret picked by hand belongs to one song, so only these are remembered. */
-const REMEMBERED: readonly CapoMode[] = ["original", "easy", "none", "shapes"];
+const REMEMBERED: readonly CapoMode[] = ["original", "easy", "none"];
 const FAMILY_KEY = "chordslanka:capo-shapes";
 
 const listeners = new Set<() => void>();
@@ -18,6 +18,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function parseCapoMode(raw: string | null): CapoMode {
+  // "shapes" was once a mode of its own; it is now what Easy does.
+  if (raw === "shapes") return "easy";
   return REMEMBERED.includes(raw as CapoMode) ? (raw as CapoMode) : "original";
 }
 
@@ -54,7 +56,7 @@ function readFamily(): number | null {
   }
 }
 
-/** Remember the shapes this player likes, and use them from now on. */
+/** Remember the shapes this player finds easy, and open songs in them from now on. */
 export function saveShapeFamily(family: number): void {
   try {
     window.localStorage.setItem(FAMILY_KEY, String(family));
@@ -62,7 +64,7 @@ export function saveShapeFamily(family: number): void {
     // Without storage there is nothing to come back to.
     return;
   }
-  saveCapoMode("shapes");
+  saveCapoMode("easy");
 }
 
 /** The player's own shapes, if they have chosen any. */

@@ -28,6 +28,8 @@ const MIN_FONT_PX = 12;
 const MAX_FONT_PX = 28;
 const DEFAULT_SPEED = 4;
 const MAX_SPEED = 10;
+/** A player's favourite shapes are used up to this fret; higher, the easiest capo is. */
+const MAX_PERSONAL_FRET = 5;
 
 /** Pixels per second at each speed step: slow enough for a ballad at 1. */
 function scrollRate(speed: number): number {
@@ -79,42 +81,36 @@ export function SongSheet({
   );
   // The easiest capo is worked out for the key the song is in right now, so it
   // follows the transposer.
-  const easyFret = useMemo(() => {
+  const computedEasyFret = useMemo(() => {
     const sounding = writtenCapo + semitones;
     const rows = lines.map((line) =>
       line.chords ? transposeChordRow(line.chords, sounding) : "",
     );
     return easyCapoFret(listChords(rows));
   }, [lines, writtenCapo, semitones]);
-  // The player's own shapes land on a different fret for each key.
-  // They are only offered where they come out as open chords: a player who
-  // likes Dm shapes has no use for the F shapes a major song would get.
+  // A player who has said which shapes they find easy gets those instead,
+  // wherever they come out as open chords within reach: someone who likes Dm
+  // shapes has no use for the F shapes a major song would get, and nobody
+  // wants their favourite shapes at the eighth fret.
   const familyFret =
     savedFamily === null
       ? null
       : fretForShapeFamily(capoView(originalKey, writtenCapo, semitones, 0).soundingKey, savedFamily);
-  const shapesFret =
+  const easyFret =
     familyFret !== null &&
+    familyFret <= MAX_PERSONAL_FRET &&
     isOpenShapeKey(capoView(originalKey, writtenCapo, semitones, familyFret).shapeKey)
       ? familyFret
-      : null;
-  const mode: CapoMode =
-    customFret !== null
-      ? "custom"
-      : savedMode === "shapes" && shapesFret === null
-        ? "original"
-        : savedMode;
-  const capoFret = capoFretFor(
-    mode,
-    writtenCapo,
-    easyFret,
-    mode === "shapes" ? (shapesFret ?? 0) : (customFret ?? 0),
-  );
+      : computedEasyFret;
+  const mode: CapoMode = customFret !== null ? "custom" : savedMode;
+  const capoFret = capoFretFor(mode, writtenCapo, easyFret, customFret ?? 0);
   // The shapes each fret gives, for the picker: "Fret 5 · Am shapes".
   const shapeNames = Array.from(
     { length: 12 },
     (_, fret) => capoView(originalKey, writtenCapo, semitones, fret).shapeKey.split(" ")[0] ?? "",
   );
+  const capoLabel = (fret: number) =>
+    `${fret === 0 ? "no capo" : `capo ${fret}`}${shapeNames[fret] ? ` · ${shapeNames[fret]} shapes` : ""}`;
   const chooseMode = (next: CapoMode) => {
     setCustomFret(null);
     saveCapoMode(next);
@@ -124,9 +120,6 @@ export function SongSheet({
     { mode: "original", label: "Original", fret: writtenCapo },
     ...(easyFret !== writtenCapo ? [{ mode: "easy" as const, label: "Easy", fret: easyFret }] : []),
     ...(writtenCapo > 0 ? [{ mode: "none" as const, label: "No capo", fret: 0 }] : []),
-    ...(shapesFret !== null
-      ? [{ mode: "shapes" as const, label: `My ${shapeNames[shapesFret]} shapes`, fret: shapesFret }]
-      : []),
   ];
   // Only open shapes are worth keeping for every song; nobody wants Gm shapes everywhere.
   const customFamily =
@@ -230,52 +223,37 @@ export function SongSheet({
             <label htmlFor="capo-fret">Capo</label>
           </dt>
           <dd className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {/* With nothing to choose between, the fret picker alone is enough. */}
-            {modes.length > 1 ? (
-            <span role="group" aria-label="Chords for" className="flex rounded-lg border border-zinc-200 p-0.5">
-              {modes.map((option) => (
-                <button
-                  key={option.mode}
-                  type="button"
-                  onClick={() => chooseMode(option.mode)}
-                  aria-pressed={activeMode === option.mode}
-                  title={
-                    option.mode === "original"
-                      ? "The chords as the sheet was written"
-                      : option.mode === "easy"
-                        ? "The capo position with the most open chords"
-                        : option.mode === "shapes"
-                          ? "The shapes you chose, on whichever fret this key needs"
-                          : "The chords as they sound, with no capo"
-                  }
-                  className={`rounded-md px-2.5 py-1 text-[13px] font-semibold ${
-                    activeMode === option.mode
-                      ? "bg-accent text-onaccent"
-                      : "text-zinc-700 hover:bg-zinc-100"
-                  }`}
-                >
-                  {option.label}
-                  {option.mode !== "none" && option.fret > 0 ? (
-                    <span className="ml-1 font-normal opacity-80">· capo {option.fret}</span>
-                  ) : null}
-                </button>
-              ))}
-            </span>
-            ) : null}
+            {/* One list: the named choices first, then any other fret. */}
             <select
               id="capo-fret"
-              value={capoFret}
-              aria-label="Capo fret"
-              onChange={(event) => setCustomFret(Number(event.target.value))}
+              value={activeMode ?? `fret:${capoFret}`}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value.startsWith("fret:")) setCustomFret(Number(value.slice(5)));
+                else chooseMode(value as CapoMode);
+              }}
               className="-ml-1 cursor-pointer rounded-md bg-transparent py-0.5 pl-1 pr-1 font-semibold text-zinc-900 outline-none hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-rose-600"
             >
-              {capoFrets(writtenCapo, capoFret).map((fret) => (
-                <option key={fret} value={fret} className="bg-white text-zinc-900">
-                  {fret === 0 ? "No capo" : `Fret ${fret}`}
-                  {shapeNames[fret] ? ` · ${shapeNames[fret]} shapes` : ""}
-                  {fret > 0 && fret === writtenCapo ? " (original)" : ""}
+              {modes.map((option) => (
+                <option key={option.mode} value={option.mode} className="bg-white text-zinc-900">
+                  {option.mode === "none"
+                    ? `No capo${shapeNames[0] ? ` · ${shapeNames[0]} shapes` : ""}`
+                    : `${option.label} · ${capoLabel(option.fret)}`}
                 </option>
               ))}
+              <optgroup label="Other frets" className="bg-white text-zinc-900">
+                {capoFrets(writtenCapo, capoFret)
+                  .filter(
+                    (fret) =>
+                      (mode === "custom" && fret === capoFret) ||
+                      !modes.some((option) => option.fret === fret),
+                  )
+                  .map((fret) => (
+                    <option key={fret} value={`fret:${fret}`} className="bg-white text-zinc-900">
+                      {capoLabel(fret)}
+                    </option>
+                  ))}
+              </optgroup>
             </select>
             {customFamily !== null ? (
               <button
@@ -284,10 +262,10 @@ export function SongSheet({
                   saveShapeFamily(customFamily);
                   setCustomFret(null);
                 }}
-                title="Open every song in these shapes, on whichever fret its key needs"
+                title="Easy will then open every song in these shapes, on whichever fret its key needs"
                 className="rounded-md border border-zinc-300 px-2.5 py-1 text-[13px] font-semibold text-zinc-800 hover:border-accent hover:bg-zinc-100"
               >
-                Always use {shapeNames[capoFret]} shapes
+                Make {shapeNames[capoFret]} shapes my Easy
               </button>
             ) : null}
           </dd>
