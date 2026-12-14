@@ -20,9 +20,9 @@ import {
 import { useMember } from "@/lib/member";
 
 const smallButton =
-  "rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900";
+  "flex h-9 items-center rounded-md px-2 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900";
 const inputClass =
-  "h-10 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-rose-400";
+  "h-10 min-w-0 flex-1 basis-48 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none focus:border-rose-400 sm:text-sm";
 
 /** Where the list is kept, and for a guest how to keep it everywhere. */
 function Where() {
@@ -50,7 +50,7 @@ function NewCategory({ full }: { full: boolean }) {
   }
   return (
     <form
-      className="mb-6 flex gap-2"
+      className="mb-6 flex flex-wrap gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (createCategory(name)) setName("");
@@ -100,7 +100,7 @@ function SongRow({
           aria-label={`Category for ${song.title}`}
           value={list === UNFILED ? "" : list}
           onChange={(event) => moveFavorite(song.id, event.target.value || null)}
-          className="h-9 max-w-[11rem] rounded-md border border-zinc-300 bg-white px-2 text-sm text-zinc-700"
+          className="h-9 min-w-0 max-w-[11rem] flex-1 rounded-md border border-zinc-300 bg-white px-2 text-sm text-zinc-700"
         >
           <option value="">No category</option>
           {categories.map((category) => (
@@ -166,7 +166,7 @@ function CategoryHeading({ category, count, first }: { category: FavoriteCategor
       {first ? (
         <Link
           href={`/songs/${first.id}?list=${category.id}`}
-          className="rounded-md bg-accent px-3 py-1 text-sm font-semibold text-onaccent"
+          className="flex h-9 items-center rounded-md bg-accent px-3.5 text-sm font-semibold text-onaccent"
         >
           Open
         </Link>
@@ -239,7 +239,7 @@ export function FavoritesList() {
               </h2>
               <Link
                 href={`/songs/${unfiled[0].id}?list=${UNFILED}`}
-                className="rounded-md bg-accent px-3 py-1 text-sm font-semibold text-onaccent"
+                className="flex h-9 items-center rounded-md bg-accent px-3.5 text-sm font-semibold text-onaccent"
               >
                 Open
               </Link>

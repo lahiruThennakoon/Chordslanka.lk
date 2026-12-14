@@ -15,7 +15,7 @@ function BeatTag({ beat }: { beat: string | null }) {
 /** Songs as cards, for a handful worth looking at. */
 export function SongGrid({ songs }: { songs: SongCard[] }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
       {songs.map((song) => (
         <li key={song.id}>
           <Link
@@ -122,14 +122,14 @@ export function ArtistCards({ artists }: { artists: ArtistItem[] }) {
         <li key={artist.id}>
           <Link
             href={`/artists/${artist.id}`}
-            className="group flex items-center gap-3.5 rounded-2xl border border-zinc-200 bg-white p-3 transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-zinc-900/5"
+            className="group flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 transition sm:gap-3.5 sm:rounded-2xl sm:p-3 hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-zinc-900/5"
           >
             <Avatar name={artist.name} photoUrl={artist.photoUrl} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-lyric font-semibold group-hover:text-rose-700">
                 {artist.name}
               </span>
-              <span className="block text-sm text-zinc-600">{songCount(artist.songs)}</span>
+              <span className="block text-xs text-zinc-600 sm:text-sm">{songCount(artist.songs)}</span>
             </span>
           </Link>
         </li>
@@ -180,6 +180,45 @@ export function LetterStrip({
           </Link>
         );
       })}
+    </nav>
+  );
+}
+
+/** How many songs a long list shows at a time. */
+export const SONGS_PER_PAGE = 100;
+
+/** The page asked for in the address, kept within what exists. */
+export function pageOf(raw: string | undefined, total: number): { page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(total / SONGS_PER_PAGE));
+  const asked = Number.parseInt(raw ?? "1", 10);
+  return { page: Number.isFinite(asked) ? Math.min(pages, Math.max(1, asked)) : 1, pages };
+}
+
+/** Previous and next for a list too long for one page. `href` gives the address of a page. */
+export function Pager({ page, pages, href }: { page: number; pages: number; href: (page: number) => string }) {
+  if (pages <= 1) return null;
+  const linkClass =
+    "flex h-11 items-center rounded-xl border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-800 hover:border-rose-300 hover:text-rose-700";
+  const offClass = "flex h-11 items-center rounded-xl border border-zinc-100 px-4 text-sm font-semibold text-zinc-300";
+  return (
+    <nav aria-label="Pages" className="mt-5 flex items-center justify-between gap-3">
+      {page > 1 ? (
+        <Link href={href(page - 1)} className={linkClass}>
+          ‹ Previous
+        </Link>
+      ) : (
+        <span className={offClass}>‹ Previous</span>
+      )}
+      <span className="text-sm text-zinc-600">
+        Page {page} of {pages}
+      </span>
+      {page < pages ? (
+        <Link href={href(page + 1)} className={linkClass}>
+          Next ›
+        </Link>
+      ) : (
+        <span className={offClass}>Next ›</span>
+      )}
     </nav>
   );
 }

@@ -101,10 +101,15 @@ export function InstallPrompt() {
       className="on-ink border-b border-white/10 bg-ink text-onink print:hidden"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
-        <p className="min-w-0 flex-1 basis-64">
+        <p className="min-w-0 flex-1 basis-40 sm:basis-64">
           <strong className="font-semibold text-accent">Get the Chordslanka app.</strong>{" "}
           {state === "install" ? (
-            "It opens from your home screen, and songs you have opened still work with no signal."
+            <>
+              <span className="sm:hidden">Works offline too.</span>
+              <span className="max-sm:hidden">
+                It opens from your home screen, and songs you have opened still work with no signal.
+              </span>
+            </>
           ) : (
             <>
               Tap the <span className="font-semibold">Share</span> button, then{" "}

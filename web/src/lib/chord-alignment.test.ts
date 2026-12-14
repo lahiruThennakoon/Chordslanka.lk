@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignChordsToLyric } from "./chord-alignment";
+import { toWrapChunks, alignChordsToLyric } from "./chord-alignment";
 
 describe("alignChordsToLyric", () => {
   it("splits the lyric at each chord column", () => {
@@ -34,5 +34,36 @@ describe("alignChordsToLyric", () => {
       { chord: "A", text: "short" },
       { chord: "B", text: "" },
     ]);
+  });
+});
+
+describe("toWrapChunks", () => {
+  const join = (chunks: { text: string }[]) => chunks.map((chunk) => chunk.text).join("");
+
+  it("cuts a segment into words, the chord staying on the first", () => {
+    const chunks = toWrapChunks([{ chord: "Am", text: "Sanda eliya  mage " }]);
+    expect(chunks).toEqual([
+      { chord: "Am", text: "Sanda " },
+      { chord: "", text: "eliya  " },
+      { chord: "", text: "mage " },
+    ]);
+  });
+
+  it("keeps enough words under a long chord name that the next chord cannot run into it", () => {
+    const chunks = toWrapChunks([{ chord: "F#m7b5", text: "me ge hitha thula" }]);
+    expect(chunks[0]).toEqual({ chord: "F#m7b5", text: "me ge hitha " });
+    expect(chunks.slice(1)).toEqual([{ chord: "", text: "thula" }]);
+  });
+
+  it("loses nothing: the pieces read as the segments did", () => {
+    const segments = [
+      { chord: "", text: "  Oya " },
+      { chord: "G", text: "hinaa wenne" },
+      { chord: "D", text: "" },
+      { chord: "Em", text: "   " },
+    ];
+    const chunks = toWrapChunks(segments);
+    expect(join(chunks)).toBe(join(segments));
+    expect(chunks.filter((chunk) => chunk.chord).map((chunk) => chunk.chord)).toEqual(["G", "D", "Em"]);
   });
 });

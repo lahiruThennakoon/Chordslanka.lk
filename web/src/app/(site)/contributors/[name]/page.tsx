@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
 import { Avatar } from "@/components/site/tiles";
-import { SongRows } from "@/components/site/song-list";
-import { listSongsByContributor } from "@/server/queries/catalog";
+import { Pager, SONGS_PER_PAGE, SongRows, pageOf } from "@/components/site/song-list";
+import { countSongsByContributor, listSongsByContributor } from "@/server/queries/catalog";
 
 export const instant = false;
 
-type PageProps = { params: Promise<{ name: string }> };
+type PageProps = { params: Promise<{ name: string }>; searchParams: Promise<{ page?: string }> };
 
 /** A badly formed address is simply a page that does not exist, not a crash. */
 function decodeName(raw: string): string | null {
@@ -24,12 +24,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return { title: `Songs contributed by ${decodeName(name) ?? "…"}` };
 }
 
-export default async function ContributorPage({ params }: PageProps) {
+export default async function ContributorPage({ params, searchParams }: PageProps) {
   const { name: rawName } = await params;
   const name = decodeName(rawName);
   if (name === null) notFound();
-  const songs = await listSongsByContributor(getDb(), name);
-  if (songs.length === 0) notFound();
+  const db = getDb();
+  const total = await countSongsByContributor(db, name);
+  if (total === 0) notFound();
+  // A contributor can have thousands of songs; they are shown a page at a time.
+  const { page, pages } = pageOf((await searchParams).page, total);
+  const songs = await listSongsByContributor(db, name, SONGS_PER_PAGE, (page - 1) * SONGS_PER_PAGE);
 
   return (
     <>
@@ -43,11 +47,16 @@ export default async function ContributorPage({ params }: PageProps) {
           </p>
           <h1 className="mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">{name}</h1>
           <p className="mt-2 text-zinc-600">
-            Wrote out {songs.length} {songs.length === 1 ? "song" : "songs"} on the site.
+            Wrote out {total} {total === 1 ? "song" : "songs"} on the site.
           </p>
         </div>
       </div>
       <SongRows songs={songs} />
+      <Pager
+        page={page}
+        pages={pages}
+        href={(to) => `/contributors/${encodeURIComponent(name)}${to > 1 ? `?page=${to}` : ""}`}
+      />
     </>
   );
 }

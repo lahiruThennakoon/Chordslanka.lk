@@ -46,7 +46,7 @@ export function Logo({ size = "header" }: { size?: "header" | "footer" }) {
         alt="ChordsLanka.lk — songs, chords, lyrics"
         priority={size === "header"}
         sizes={size === "header" ? "100px" : "160px"}
-        className={size === "header" ? "h-14 w-auto sm:h-16" : "h-24 w-auto"}
+        className={size === "header" ? "h-12 w-auto sm:h-16" : "h-24 w-auto"}
       />
     </Link>
   );
@@ -84,7 +84,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <header className="on-ink border-b border-zinc-200 bg-ink text-zinc-900 print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-1.5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-1.5 sm:gap-x-5">
           <Logo />
           <nav
             aria-label="Browse"
@@ -100,7 +100,8 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               href="/upload"
               className="flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-semibold text-onaccent hover:bg-accent-strong"
             >
-              <span aria-hidden className="text-base leading-none">+</span> Add a song
+              <span aria-hidden className="text-base leading-none">+</span> Add
+              <span className="max-sm:hidden">a song</span>
             </Link>
           </div>
         </div>

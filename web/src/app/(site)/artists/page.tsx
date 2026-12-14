@@ -17,9 +17,10 @@ function bucket(name: string): string {
   return first >= "A" && first <= "Z" ? first : "#";
 }
 
-const anchor = (letter: string) => `letter-${letter === "#" ? "other" : letter}`;
+type PageProps = { searchParams: Promise<{ letter?: string }> };
 
-export default async function ArtistsPage() {
+export default async function ArtistsPage({ searchParams }: PageProps) {
+  const { letter: rawLetter } = await searchParams;
   const artists = await listArtists(getDb());
   const groups = new Map<string, typeof artists>();
   for (const artist of artists) {
@@ -27,6 +28,10 @@ export default async function ArtistsPage() {
     groups.set(key, [...(groups.get(key) ?? []), artist]);
   }
   const counts = Object.fromEntries([...groups].map(([key, list]) => [key, list.length]));
+
+  // One letter at a time: seven hundred artists in one list is a very long way to scroll on a phone.
+  const wanted = rawLetter === "other" ? "#" : (rawLetter?.toUpperCase() ?? "");
+  const letter = groups.has(wanted) ? wanted : (LETTERS.find((candidate) => groups.has(candidate)) ?? "A");
 
   return (
     <>
@@ -39,18 +44,17 @@ export default async function ArtistsPage() {
         <EmptyState>No artists yet.</EmptyState>
       ) : (
         <ArtistSearch artists={artists}>
-          <LetterStrip letters={LETTERS} counts={counts} hrefPrefix="#letter-" />
-          <div className="mt-10 space-y-10">
-            {LETTERS.filter((letter) => groups.has(letter)).map((letter) => (
-              <section key={letter} id={anchor(letter)} className="scroll-mt-6">
-                <h2 className="mb-4 flex items-center gap-4 font-mono text-2xl font-bold text-rose-700">
-                  {letter}
-                  <span aria-hidden className="h-px flex-1 bg-zinc-200" />
-                </h2>
-                <ArtistCards artists={groups.get(letter)!} />
-              </section>
-            ))}
-          </div>
+          <LetterStrip letters={LETTERS} counts={counts} current={letter} hrefPrefix="/artists?letter=" />
+          <section className="mt-8">
+            <h2 className="mb-4 flex items-center gap-4 font-mono text-2xl font-bold text-rose-700">
+              {letter}
+              <span className="font-sans text-sm font-normal text-zinc-500">
+                {counts[letter]} {counts[letter] === 1 ? "artist" : "artists"}
+              </span>
+              <span aria-hidden className="h-px flex-1 bg-zinc-200" />
+            </h2>
+            <ArtistCards artists={groups.get(letter) ?? []} />
+          </section>
         </ArtistSearch>
       )}
     </>

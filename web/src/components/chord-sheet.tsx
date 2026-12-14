@@ -1,4 +1,4 @@
-import { alignChordsToLyric } from "@/lib/chord-alignment";
+import { alignChordsToLyric, toWrapChunks } from "@/lib/chord-alignment";
 import { toBarLines } from "@/lib/bar-rows";
 import { stripBarMarker } from "@/lib/chord-token";
 import { isSectionHeaderLine } from "@/lib/legacy-extraction/parse-monospace-chord-sheet";
@@ -81,7 +81,7 @@ export function ChordSheet({
       const content = (kind: string | undefined) => kind === "bars" || kind === "lyric";
       return content(before) && content(after);
     });
-  const text = size === "reading" ? "text-[17px] sm:text-lg" : "text-sm";
+  const text = size === "reading" ? "text-base sm:text-lg" : "text-sm";
 
   return (
     <div
@@ -182,17 +182,20 @@ export function ChordSheet({
         }
 
         return (
-          <div key={i} className={`flex w-max min-w-full break-inside-avoid ${first ? "" : "mt-3"}`}>
-            {alignChordsToLyric(block.chords, block.lyric).map((segment, j) => (
+          // On a narrow screen the line wraps between words, and every chord
+          // goes down with the word it is played on.
+          // Pieces sit on the lyric's line, so a wrapped row with no chords on it
+          // takes no more height than its words.
+          <div key={i} className={`flex flex-wrap items-end break-inside-avoid ${first ? "" : "mt-3"}`}>
+            {toWrapChunks(alignChordsToLyric(block.chords, block.lyric)).map((segment, j) => (
               <span key={j} className="flex flex-col">
-                <span
-                  className={`whitespace-pre text-[0.95em] leading-snug ${chordClass} ${
-                    segment.chord ? "pr-3" : ""
-                  }`}
-                >
-                  {segment.chord || " "}
-                </span>
-                <span className="whitespace-pre text-zinc-900">{segment.text}</span>
+                {segment.chord ? (
+                  <span className={`whitespace-pre pr-3 text-[0.95em] leading-snug ${chordClass}`}>
+                    {segment.chord}
+                  </span>
+                ) : null}
+                {/* A chord at the end of a line has no words under it; the space keeps it up on the chord row. */}
+                <span className="whitespace-pre text-zinc-900">{segment.text || " "}</span>
               </span>
             ))}
           </div>

@@ -54,3 +54,29 @@ export function alignChordsToLyric(
 
   return segments;
 }
+
+/**
+ * Cut aligned segments into pieces a line may wrap between. A chord stays
+ * with the words directly under it, enough of them to be at least as wide as
+ * the chord's name, so chords never run into each other; the words after
+ * that are pieces of their own with no chord above. Put side by side the
+ * pieces read exactly as the segments did.
+ */
+export function toWrapChunks(segments: ChordSegment[]): ChordSegment[] {
+  const chunks: ChordSegment[] = [];
+  for (const { chord, text } of segments) {
+    const words = text.match(/\s*\S+\s*|\s+/g) ?? [];
+    if (words.length === 0) {
+      chunks.push({ chord, text });
+      continue;
+    }
+    let taken = 0;
+    let under = "";
+    do {
+      under += words[taken++];
+    } while (taken < words.length && under.trim().length < chord.length + 1);
+    chunks.push({ chord, text: under });
+    for (; taken < words.length; taken++) chunks.push({ chord: "", text: words[taken]! });
+  }
+  return chunks;
+}

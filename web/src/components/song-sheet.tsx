@@ -359,7 +359,8 @@ export function SongSheet({
           </button>
         </div>
 
-        <div role="group" aria-label="Layout" className={groupClass}>
+        {/* Printing and columns are for a desk; a phone gets the room back. */}
+        <div role="group" aria-label="Layout" className={`${groupClass} max-sm:hidden`}>
           <button
             type="button"
             onClick={() => setColumns((value) => !value)}
@@ -392,13 +393,13 @@ export function SongSheet({
         <div
           role="group"
           aria-label="Auto-scroll"
-          className={`${groupClass} ml-auto ${scrolling ? "border-accent" : ""}`}
+          className={`${groupClass} ml-auto max-sm:w-full ${scrolling ? "border-accent" : ""}`}
         >
           <button
             type="button"
             onClick={() => setScrolling((value) => !value)}
             aria-pressed={scrolling}
-            className="flex h-10 items-center gap-2 bg-accent px-4 text-sm font-semibold text-onaccent hover:bg-accent-strong"
+            className="flex h-10 items-center justify-center gap-2 bg-accent px-4 text-sm font-semibold text-onaccent hover:bg-accent-strong max-sm:flex-1"
           >
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="currentColor">
               {scrolling ? (
@@ -440,7 +441,7 @@ export function SongSheet({
 
       <article
         ref={sheetRef}
-        className={`mt-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8 print:static print:mt-6 print:w-auto print:translate-x-0 print:border-0 print:p-0 print:shadow-none ${
+        className={`mt-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-8 print:static print:mt-6 print:w-auto print:translate-x-0 print:border-0 print:p-0 print:shadow-none ${
           // Two columns need more room than the reading width gives.
           columns
             ? "lg:relative lg:left-1/2 lg:w-[min(76rem,calc(100vw-3rem))] lg:-translate-x-1/2"

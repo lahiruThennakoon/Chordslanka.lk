@@ -78,13 +78,14 @@ export async function countSongsByLetter(db: Db): Promise<Record<string, number>
   return Object.fromEntries(rows.map((row) => [row.letter, row.total]));
 }
 
-export async function listSongsByLetter(db: Db, letter: string, limit = 500): Promise<SongCard[]> {
+export async function listSongsByLetter(db: Db, letter: string, limit = 100, offset = 0): Promise<SongCard[]> {
   return db
     .select(card)
     .from(songs)
     .where(and(published, sql`${letterOf(songs.title)} = ${letter}`))
-    .orderBy(sql`lower(${songs.title})`)
-    .limit(limit);
+    .orderBy(sql`lower(${songs.title})`, songs.id)
+    .limit(limit)
+    .offset(offset);
 }
 
 export type ArtistSummary = { id: string; name: string; songs: number; photoUrl: string | null };
@@ -213,12 +214,22 @@ export async function listContributors(db: Db): Promise<ContributorSummary[]> {
     .orderBy(sql`count(*) desc`, sql`lower(trim(${songs.contributorName}))`);
 }
 
-export async function listSongsByContributor(db: Db, name: string): Promise<SongCard[]> {
+export async function listSongsByContributor(db: Db, name: string, limit = 100, offset = 0): Promise<SongCard[]> {
   return db
     .select(card)
     .from(songs)
     .where(and(published, sql`lower(trim(${songs.contributorName})) = ${name.trim().toLowerCase()}`))
-    .orderBy(sql`lower(${songs.title})`);
+    .orderBy(sql`lower(${songs.title})`, songs.id)
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function countSongsByContributor(db: Db, name: string): Promise<number> {
+  const rows = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(songs)
+    .where(and(published, sql`lower(trim(${songs.contributorName})) = ${name.trim().toLowerCase()}`));
+  return rows[0]?.total ?? 0;
 }
 
 export type SearchHit = SongCard & {
