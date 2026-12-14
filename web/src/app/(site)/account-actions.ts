@@ -1,10 +1,10 @@
 "use server";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getDb } from "@/db";
-import { memberFavorites, members, songs } from "@/db/schema";
-import type { Favorite } from "@/lib/favorites";
+import { memberCategories, memberFavorites, members, songs } from "@/db/schema";
+import { cleanCategoryName, MAX_CATEGORIES, type Favorite, type FavoriteCategory } from "@/lib/favorite-rules";
 import { parseSignIn, parseSignUp } from "@/lib/member-input";
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "@/lib/member-password";
 import { recordFailedAttempt, tooManyAttempts } from "@/lib/rate-limit/attempts";
@@ -114,52 +114,120 @@ export async function signOutAction(): Promise<void> {
   }
 }
 
-export type AccountState = { member: { id: string; name: string } | null; favorites: Favorite[] };
+export type AccountState = {
+  member: { id: string; name: string } | null;
+  favorites: Favorite[];
+  categories: FavoriteCategory[];
+};
+
+const SIGNED_OUT: AccountState = { member: null, favorites: [], categories: [] };
+const isId = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 
 /**
- * Who is signed in, and their favourites. Songs saved in this browser before
- * signing in are passed along once and join the account.
+ * Who is signed in, with their favourites and categories. Songs saved and
+ * categories made in this browser before signing in are passed along once
+ * and join the account.
  */
-export async function loadAccountAction(guestFavoriteIds: string[]): Promise<AccountState> {
-  return withDbRetry(() => loadAccount(guestFavoriteIds));
+export async function loadAccountAction(
+  guestFavorites: { id: string; categoryId?: string | null }[],
+  guestCategories: FavoriteCategory[],
+): Promise<AccountState> {
+  return withDbRetry(() => loadAccount(guestFavorites, guestCategories));
 }
 
-async function loadAccount(guestFavoriteIds: string[]): Promise<AccountState> {
+async function loadAccount(guestFavorites: unknown, guestCategories: unknown): Promise<AccountState> {
   const db = getDb();
   const member = await getCurrentMember(db);
-  if (!member) return { member: null, favorites: [] };
+  if (!member) return SIGNED_OUT;
 
-  const ids = Array.isArray(guestFavoriteIds)
-    ? [...new Set(guestFavoriteIds.filter((id) => typeof id === "string" && UUID.test(id)))].slice(0, 200)
-    : [];
-  if (ids.length > 0) {
+  // Nothing the browser sends is trusted: ids are checked, names cleaned, counts capped.
+  const wanted = new Map<string, string | null>();
+  if (Array.isArray(guestFavorites)) {
+    for (const entry of guestFavorites.slice(0, 200)) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const { id, categoryId } = entry as Record<string, unknown>;
+      if (isId(id)) wanted.set(id, isId(categoryId) ? categoryId : null);
+    }
+  }
+  const incoming: FavoriteCategory[] = [];
+  if (Array.isArray(guestCategories)) {
+    for (const entry of guestCategories.slice(0, MAX_CATEGORIES)) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const { id, name } = entry as Record<string, unknown>;
+      const clean = typeof name === "string" ? cleanCategoryName(name) : null;
+      if (isId(id) && clean) incoming.push({ id, name: clean });
+    }
+  }
+
+  let categories = await listCategories(db, member.id);
+  const room = MAX_CATEGORIES - categories.length;
+  if (incoming.length > 0 && room > 0) {
+    // One timestamp apart each, so they keep the order they had in the browser.
+    const now = Date.now();
+    await db
+      .insert(memberCategories)
+      .values(
+        incoming
+          .slice(0, room)
+          .map((category, index) => ({ ...category, memberId: member.id, createdAt: new Date(now + index) })),
+      )
+      .onConflictDoNothing();
+    categories = await listCategories(db, member.id);
+  }
+  const mine = new Set(categories.map((category) => category.id));
+
+  if (wanted.size > 0) {
     // Only songs that exist and are published can be saved.
     const real = await db
       .select({ id: songs.id })
       .from(songs)
-      .where(and(inArray(songs.id, ids), eq(songs.status, "published")));
+      .where(and(inArray(songs.id, [...wanted.keys()]), eq(songs.status, "published")));
     if (real.length > 0) {
       await db
         .insert(memberFavorites)
-        .values(real.map((song) => ({ memberId: member.id, songId: song.id })))
+        .values(
+          real.map((song) => {
+            const categoryId = wanted.get(song.id) ?? null;
+            return {
+              memberId: member.id,
+              songId: song.id,
+              categoryId: categoryId && mine.has(categoryId) ? categoryId : null,
+            };
+          }),
+        )
         .onConflictDoNothing();
     }
   }
 
-  const favorites = await db
-    .select({ id: songs.id, title: songs.title, artist: songs.artistDisplayName })
+  const rows = await db
+    .select({
+      id: songs.id,
+      title: songs.title,
+      artist: songs.artistDisplayName,
+      categoryId: memberFavorites.categoryId,
+    })
     .from(memberFavorites)
     .innerJoin(songs, and(eq(songs.id, memberFavorites.songId), eq(songs.status, "published")))
     .where(eq(memberFavorites.memberId, member.id))
     .orderBy(desc(memberFavorites.createdAt))
     .limit(MAX_FAVORITES);
-  return { member: { id: member.id, name: member.name }, favorites };
+  const favorites = rows.map(({ categoryId, ...song }) => (categoryId ? { ...song, categoryId } : song));
+  return { member: { id: member.id, name: member.name }, favorites, categories };
+}
+
+function listCategories(db: ReturnType<typeof getDb>, memberId: string): Promise<FavoriteCategory[]> {
+  return db
+    .select({ id: memberCategories.id, name: memberCategories.name })
+    .from(memberCategories)
+    .where(eq(memberCategories.memberId, memberId))
+    .orderBy(asc(memberCategories.createdAt), asc(memberCategories.id))
+    .limit(MAX_CATEGORIES);
 }
 
 /** Save or unsave one song on the signed-in member's account. */
 export async function setFavoriteAction(songId: string, saved: boolean): Promise<{ ok: boolean }> {
-  if (typeof songId !== "string" || !UUID.test(songId)) return { ok: false };
-  return withDbRetry(() => setFavorite(songId, saved));
+  if (!isId(songId)) return { ok: false };
+  return withDbRetry(() => setFavorite(songId, saved === true));
 }
 
 async function setFavorite(songId: string, saved: boolean): Promise<{ ok: boolean }> {
@@ -173,12 +241,83 @@ async function setFavorite(songId: string, saved: boolean): Promise<{ ok: boolea
       .where(and(eq(memberFavorites.memberId, member.id), eq(memberFavorites.songId, songId)));
     return { ok: true };
   }
-  const real = await db
-    .select({ id: songs.id })
-    .from(songs)
-    .where(and(eq(songs.id, songId), eq(songs.status, "published")))
-    .limit(1);
-  if (!real[0]) return { ok: false };
+  const [real, held] = await Promise.all([
+    db
+      .select({ id: songs.id })
+      .from(songs)
+      .where(and(eq(songs.id, songId), eq(songs.status, "published")))
+      .limit(1),
+    db.select({ total: count() }).from(memberFavorites).where(eq(memberFavorites.memberId, member.id)),
+  ]);
+  if (!real[0] || (held[0]?.total ?? 0) >= MAX_FAVORITES) return { ok: false };
   await db.insert(memberFavorites).values({ memberId: member.id, songId }).onConflictDoNothing();
   return { ok: true };
+}
+
+/** Make a category, or rename one the member already has. */
+export async function saveCategoryAction(id: string, name: string): Promise<{ ok: boolean }> {
+  const clean = typeof name === "string" ? cleanCategoryName(name) : null;
+  if (!isId(id) || !clean) return { ok: false };
+  return withDbRetry(async () => {
+    const db = getDb();
+    const member = await getCurrentMember(db);
+    if (!member) return { ok: false };
+
+    // The id comes from the browser, so a rename only ever touches the member's own row.
+    const renamed = await db
+      .update(memberCategories)
+      .set({ name: clean })
+      .where(and(eq(memberCategories.id, id), eq(memberCategories.memberId, member.id)))
+      .returning({ id: memberCategories.id });
+    if (renamed[0]) return { ok: true };
+
+    const held = await db
+      .select({ total: count() })
+      .from(memberCategories)
+      .where(eq(memberCategories.memberId, member.id));
+    if ((held[0]?.total ?? 0) >= MAX_CATEGORIES) return { ok: false };
+    const made = await db
+      .insert(memberCategories)
+      .values({ id, memberId: member.id, name: clean })
+      .onConflictDoNothing()
+      .returning({ id: memberCategories.id });
+    return { ok: !!made[0] };
+  });
+}
+
+/** Remove a category. Its songs stay saved, filed under nothing. */
+export async function deleteCategoryAction(id: string): Promise<{ ok: boolean }> {
+  if (!isId(id)) return { ok: false };
+  return withDbRetry(async () => {
+    const db = getDb();
+    const member = await getCurrentMember(db);
+    if (!member) return { ok: false };
+    await db
+      .delete(memberCategories)
+      .where(and(eq(memberCategories.id, id), eq(memberCategories.memberId, member.id)));
+    return { ok: true };
+  });
+}
+
+/** File a saved song under one of the member's categories, or under none. */
+export async function moveFavoriteAction(songId: string, categoryId: string | null): Promise<{ ok: boolean }> {
+  if (!isId(songId) || (categoryId !== null && !isId(categoryId))) return { ok: false };
+  return withDbRetry(async () => {
+    const db = getDb();
+    const member = await getCurrentMember(db);
+    if (!member) return { ok: false };
+    if (categoryId) {
+      const own = await db
+        .select({ id: memberCategories.id })
+        .from(memberCategories)
+        .where(and(eq(memberCategories.id, categoryId), eq(memberCategories.memberId, member.id)))
+        .limit(1);
+      if (!own[0]) return { ok: false };
+    }
+    await db
+      .update(memberFavorites)
+      .set({ categoryId })
+      .where(and(eq(memberFavorites.memberId, member.id), eq(memberFavorites.songId, songId)));
+    return { ok: true };
+  });
 }

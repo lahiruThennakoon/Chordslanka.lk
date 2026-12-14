@@ -28,6 +28,20 @@ export const memberSessions = pgTable(
   (table) => [index("member_sessions_member_idx").on(table.memberId)],
 );
 
+/** A member's own grouping of favourites. The id is made in the browser, so it is not trusted to be theirs. */
+export const memberCategories = pgTable(
+  "member_categories",
+  {
+    id: uuid("id").primaryKey(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("member_categories_member_idx").on(table.memberId)],
+);
+
 export const memberFavorites = pgTable(
   "member_favorites",
   {
@@ -37,6 +51,7 @@ export const memberFavorites = pgTable(
     songId: uuid("song_id")
       .notNull()
       .references(() => songs.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id").references(() => memberCategories.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [primaryKey({ name: "member_favorites_pk", columns: [table.memberId, table.songId] })],

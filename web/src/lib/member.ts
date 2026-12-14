@@ -1,10 +1,19 @@
 import { useSyncExternalStore } from "react";
 import {
+  deleteCategoryAction,
   loadAccountAction,
+  moveFavoriteAction,
+  saveCategoryAction,
   setFavoriteAction,
   signOutAction,
 } from "@/app/(site)/account-actions";
-import { currentFavorites, replaceFavorites, setFavoriteSink } from "@/lib/favorites";
+import {
+  currentCategories,
+  currentFavorites,
+  replaceFavorites,
+  setFavoriteSink,
+  type FavoriteChange,
+} from "@/lib/favorites";
 
 /** Whose favourites this browser is holding: a member's id, or nothing for a guest's own. */
 const OWNER_KEY = "chordslanka:favorites-owner";
@@ -46,24 +55,47 @@ function setOwner(id: string | null): void {
   }
 }
 
-/** Tell the account about a save or unsave, trying again if the connection drops. */
-async function pushFavorite(songId: string, saved: boolean): Promise<void> {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      await setFavoriteAction(songId, saved);
-      return;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
-    }
+function send(change: FavoriteChange): Promise<unknown> {
+  switch (change.type) {
+    case "favorite":
+      return setFavoriteAction(change.song.id, change.saved);
+    case "move":
+      return moveFavoriteAction(change.songId, change.categoryId);
+    case "category-save":
+      return saveCategoryAction(change.id, change.name);
+    case "category-delete":
+      return deleteCategoryAction(change.id);
   }
+}
+
+/**
+ * Tell the account about a change, trying again if the connection drops.
+ * Changes go one at a time and in order: a song cannot be filed under a
+ * category the account has not heard of yet.
+ */
+let queue: Promise<void> = Promise.resolve();
+function push(change: FavoriteChange): void {
+  queue = queue.then(async () => {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await send(change);
+        return;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+      }
+    }
+  });
 }
 
 async function load(): Promise<void> {
   // Songs saved before signing in belong to the guest and join the account;
   // songs left over from an account stay with that account.
   const held = owner();
-  const guestIds = held ? [] : currentFavorites().map((song) => song.id);
-  const account = await loadAccountAction(guestIds);
+  const guestSongs = held
+    ? []
+    : currentFavorites().map((song) => ({ id: song.id, categoryId: song.categoryId ?? null }));
+  await queue;
+  const account = await loadAccountAction(guestSongs, held ? [] : currentCategories());
 
   if (!account.member) {
     if (held) {
@@ -75,9 +107,9 @@ async function load(): Promise<void> {
     return;
   }
 
-  replaceFavorites(account.favorites);
+  replaceFavorites(account.favorites, account.categories);
   setOwner(account.member.id);
-  setFavoriteSink((song, saved) => void pushFavorite(song.id, saved));
+  setFavoriteSink(push);
   set({ status: "member", name: account.member.name });
 }
 
