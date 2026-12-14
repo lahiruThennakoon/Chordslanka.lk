@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   chordNotes,
   chordPitchClasses,
@@ -206,6 +206,44 @@ function KeyboardDiagram({ chord }: { chord: ParsedChord }) {
   );
 }
 
+const DIAGRAMS_KEY = "chordslanka:diagrams";
+const diagramListeners = new Set<() => void>();
+
+function subscribeDiagrams(listener: () => void): () => void {
+  diagramListeners.add(listener);
+  return () => diagramListeners.delete(listener);
+}
+
+function readDiagramsOpen(): boolean {
+  try {
+    return window.localStorage.getItem(DIAGRAMS_KEY) === "open";
+  } catch {
+    return false;
+  }
+}
+
+/** Fallback for a browser without storage: the choice then lasts for this page. */
+let diagramsOpenHere: boolean | null = null;
+
+function setDiagramsOpen(open: boolean): void {
+  diagramsOpenHere = open;
+  try {
+    window.localStorage.setItem(DIAGRAMS_KEY, open ? "open" : "closed");
+  } catch {
+    // Kept in memory only.
+  }
+  diagramListeners.forEach((listener) => listener());
+}
+
+/** Whether the player has the diagrams open. Closed on the server and until they say otherwise. */
+function useDiagramsOpen(): boolean {
+  return useSyncExternalStore(
+    subscribeDiagrams,
+    () => diagramsOpenHere ?? readDiagramsOpen(),
+    () => false,
+  );
+}
+
 type Instrument = "guitar" | "keys" | "none";
 
 const INSTRUMENTS: { value: Instrument; label: string }[] = [
@@ -217,8 +255,9 @@ const INSTRUMENTS: { value: Instrument; label: string }[] = [
 /** How to play each chord in the song, on guitar or keys. Follows the transposed names. */
 export function ChordDiagrams({ chords }: { chords: string[] }) {
   const [instrument, setInstrument] = useState<Instrument>("guitar");
-  // The diagrams take a screen of their own, so they wait to be asked for.
-  const [open, setOpen] = useState(false);
+  // The diagrams take a screen of their own, so they wait to be asked for;
+  // once a player opens or closes them, every song follows.
+  const open = useDiagramsOpen();
   if (chords.length === 0) return null;
   const shown: Instrument = open ? instrument : "none";
 
@@ -251,13 +290,6 @@ export function ChordDiagrams({ chords }: { chords: string[] }) {
                 </button>
               ),
             )}
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
-            >
-              Hide
-            </button>
           </div>
         ) : null}
       </div>
@@ -274,34 +306,6 @@ export function ChordDiagrams({ chords }: { chords: string[] }) {
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-expanded={false}
-            className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-dashed border-zinc-300 px-3.5 py-2.5 text-left text-sm text-zinc-600 hover:border-accent hover:text-zinc-900 print:hidden"
-          >
-            <svg
-              aria-hidden
-              viewBox="0 0 20 20"
-              className="h-4 w-4 shrink-0 text-accent"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            >
-              <circle cx="10" cy="10" r="7.5" />
-              <path d="M10 9v4.5M10 6.4v.2" strokeLinecap="round" />
-            </svg>
-            <span className="flex-1">
-              Not sure how to play one of these?{" "}
-              <span className="font-semibold text-zinc-900">
-                Show the chord diagrams
-              </span>{" "}
-              for guitar and keys.
-            </span>
-            <span aria-hidden className="text-zinc-400">
-              ▾
-            </span>
-          </button>
         </>
       ) : (
         <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 print:flex-wrap">
@@ -332,6 +336,49 @@ export function ChordDiagrams({ chords }: { chords: string[] }) {
           })}
         </ul>
       )}
+      <button
+        type="button"
+        onClick={() => setDiagramsOpen(!open)}
+        aria-expanded={open}
+        className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-dashed border-zinc-300 px-3.5 py-2.5 text-left text-sm text-zinc-600 hover:border-accent hover:text-zinc-900 print:hidden"
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 20 20"
+          className="h-4 w-4 shrink-0 text-accent"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <circle cx="10" cy="10" r="7.5" />
+          <path d="M10 9v4.5M10 6.4v.2" strokeLinecap="round" />
+        </svg>
+        <span className="flex-1">
+          {open ? (
+            <>
+              Know these already?{" "}
+              <span className="font-semibold text-zinc-900">
+                Hide the chord diagrams
+              </span>{" "}
+              to save space.
+            </>
+          ) : (
+            <>
+              Not sure how to play one of these?{" "}
+              <span className="font-semibold text-zinc-900">
+                Show the chord diagrams
+              </span>{" "}
+              for guitar and keys.
+            </>
+          )}
+        </span>
+        <span
+          aria-hidden
+          className={`text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}
+        >
+          ▾
+        </span>
+      </button>
       {shown !== "none" &&
       chords.some((name) => parseChord(name)?.exact === false) ? (
         <p className="mt-1 text-xs text-zinc-500">
