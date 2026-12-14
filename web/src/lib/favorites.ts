@@ -63,14 +63,37 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export function toggleFavorite(song: Favorite): void {
-  const next = toggleFavoriteIn(getSnapshot(), song);
+function write(next: Favorite[]): boolean {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    return;
+    return false;
   }
   listeners.forEach((listener) => listener());
+  return true;
+}
+
+/** Told of every save and unsave, so a signed-in member's account can follow. */
+let sink: ((song: Favorite, saved: boolean) => void) | null = null;
+
+export function setFavoriteSink(next: typeof sink): void {
+  sink = next;
+}
+
+export function toggleFavorite(song: Favorite): void {
+  const next = toggleFavoriteIn(getSnapshot(), song);
+  if (!write(next)) return;
+  sink?.(song, next.some((entry) => entry.id === song.id));
+}
+
+/** Put this list in place of what the browser holds, as when an account's favourites arrive. */
+export function replaceFavorites(list: Favorite[]): void {
+  write(list);
+}
+
+/** What the browser holds right now, outside React. */
+export function currentFavorites(): Favorite[] {
+  return getSnapshot();
 }
 
 /** The visitor's saved songs. Empty on the server and until the page is live. */

@@ -10,7 +10,7 @@ export default function FavoritesPage() {
       <PageHeading
         eyebrow="Yours"
         title="Favourites"
-        lead="Songs you saved, kept in this browser. No account needed."
+        lead="Songs you saved."
       />
       <FavoritesList />
     </>
