@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import logoFlag from "@/assets/brand/logo-flag.png";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
 import { ThemeToggle } from "./theme-toggle";
@@ -104,6 +105,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      <InstallPrompt />
 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
         {children}

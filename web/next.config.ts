@@ -32,7 +32,36 @@ const OCR_RUNTIME_FILES = [
   "./node_modules/webidl-conversions/**/*",
 ];
 
+/** Sent with every response. */
+const SECURITY_HEADERS = [
+  // Browsers must not guess a file's type from its contents.
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // No other site may put these pages in a frame.
+  { key: "X-Frame-Options", value: "DENY" },
+  // Other sites learn which site a visitor came from, not which page.
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // The site uses none of these device features.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      {
+        // Always asked for afresh, so a new version of the worker is picked up at once.
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
   serverExternalPackages: ["@hyzyla/pdfium", "sharp", "tesseract.js"],
   outputFileTracingIncludes: {
     // Every route that can run an extraction lives under one of these.
