@@ -11,6 +11,7 @@ import {
   capoView,
   easyCapoFret,
   fretForShapeFamily,
+  isOpenShapeKey,
   shapeFamilyOf,
   type CapoMode,
 } from "@/lib/capo";
@@ -86,10 +87,17 @@ export function SongSheet({
     return easyCapoFret(listChords(rows));
   }, [lines, writtenCapo, semitones]);
   // The player's own shapes land on a different fret for each key.
-  const shapesFret =
+  // They are only offered where they come out as open chords: a player who
+  // likes Dm shapes has no use for the F shapes a major song would get.
+  const familyFret =
     savedFamily === null
       ? null
       : fretForShapeFamily(capoView(originalKey, writtenCapo, semitones, 0).soundingKey, savedFamily);
+  const shapesFret =
+    familyFret !== null &&
+    isOpenShapeKey(capoView(originalKey, writtenCapo, semitones, familyFret).shapeKey)
+      ? familyFret
+      : null;
   const mode: CapoMode =
     customFret !== null
       ? "custom"
@@ -120,7 +128,11 @@ export function SongSheet({
       ? [{ mode: "shapes" as const, label: `My ${shapeNames[shapesFret]} shapes`, fret: shapesFret }]
       : []),
   ];
-  const customFamily = mode === "custom" ? shapeFamilyOf(shapeNames[capoFret]) : null;
+  // Only open shapes are worth keeping for every song; nobody wants Gm shapes everywhere.
+  const customFamily =
+    mode === "custom" && isOpenShapeKey(shapeNames[capoFret] ?? "")
+      ? shapeFamilyOf(shapeNames[capoFret] ?? "")
+      : null;
   const activeMode =
     mode === "custom" ? null : modes.some((option) => option.mode === mode) ? mode : "original";
 
@@ -244,7 +256,7 @@ export function SongSheet({
                 >
                   {option.label}
                   {option.mode !== "none" && option.fret > 0 ? (
-                    <span className="ml-1 font-mono font-normal opacity-80">{option.fret}</span>
+                    <span className="ml-1 font-normal opacity-80">· capo {option.fret}</span>
                   ) : null}
                 </button>
               ))}

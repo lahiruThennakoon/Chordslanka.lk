@@ -6,6 +6,7 @@ import {
   chordEase,
   easyCapoFret,
   fretForShapeFamily,
+  isOpenShapeKey,
   shapeFamilyOf,
   soundingKeyOf,
 } from "./capo";
@@ -115,5 +116,12 @@ describe("shape families", () => {
     expect(fretForShapeFamily("Eb Major", shapeFamilyOf("Am")!)).toBe(3);
     expect(fretForShapeFamily("Am", shapeFamilyOf("Am")!)).toBe(0);
     expect(fretForShapeFamily("", 0)).toBeNull();
+  });
+});
+
+describe("isOpenShapeKey", () => {
+  it("accepts the keys played with open chords and no others", () => {
+    for (const key of ["Am", "Em", "Dm", "C", "G Major", "D", "A", "E"]) expect(isOpenShapeKey(key)).toBe(true);
+    for (const key of ["Gm", "Bm", "F#m", "F", "Bb", "Eb Major", ""]) expect(isOpenShapeKey(key)).toBe(false);
   });
 });

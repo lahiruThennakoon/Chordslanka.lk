@@ -149,3 +149,14 @@ export function fretForShapeFamily(soundingKey: string, family: number): number 
   const shapeRoot = key.minor ? (family + 9) % 12 : family;
   return (key.pitch - shapeRoot + 12) % 12;
 }
+
+/** Keys whose own chords sit in open position: the shapes worth choosing as a habit. */
+const OPEN_MAJOR = new Set([0, 2, 4, 7, 9]); // C D E G A
+const OPEN_MINOR = new Set([9, 4, 2]); // Am Em Dm
+
+/** Whether a key's shapes are open chords: "Am" and "G" are, "Gm" and "Bb" are not. */
+export function isOpenShapeKey(shapeKey: string): boolean {
+  const key = keyParts(shapeKey);
+  if (!key) return false;
+  return (key.minor ? OPEN_MINOR : OPEN_MAJOR).has(key.pitch);
+}
