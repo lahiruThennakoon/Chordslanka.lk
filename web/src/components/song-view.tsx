@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdSlot } from "@/components/site/ad-slot";
 import { ReportSongForm } from "@/components/site/inbox-forms";
 import { SectionHeading } from "@/components/site/site-shell";
 import { SongActions, ViewPing } from "@/components/site/song-actions";
@@ -92,6 +93,8 @@ export function SongView({
           <SongActions song={{ id, title, artist: artistName }} />
         </div>
 
+        <AdSlot place="songTop" />
+
         {lines.length === 0 ? (
           <p className="mt-8 rounded-xl border border-zinc-200 bg-white p-8 text-sm text-zinc-500">
             Chord sheet coming soon.
@@ -128,6 +131,7 @@ export function SongView({
             </div>
           </details>
         </div>
+        <AdSlot place="songEnd" />
       </div>
 
       {moreByArtist.length > 0 || similar.length > 0 ? (

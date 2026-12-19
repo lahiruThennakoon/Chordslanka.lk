@@ -1,5 +1,5 @@
 export function logAdminAction(
-  action: "approve" | "reject" | "close_song_request" | "close_song_feedback",
+  action: "approve" | "reject" | "close_song_request" | "close_song_feedback" | "close_site_message",
   details: Record<string, unknown>,
 ) {
   console.info(

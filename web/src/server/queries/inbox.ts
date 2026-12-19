@@ -1,6 +1,6 @@
 import { desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { songFeedback, songRequests, songs } from "@/db/schema";
+import { siteMessages, songFeedback, songRequests, songs } from "@/db/schema";
 
 const LIMIT = 200;
 
@@ -30,10 +30,26 @@ export async function listOpenSongFeedback(db: Db) {
     .limit(LIMIT);
 }
 
-export async function countOpenInbox(db: Db): Promise<{ requests: number; feedback: number }> {
-  const [requests, feedback] = await Promise.all([
+export async function listOpenSiteMessages(db: Db) {
+  return db
+    .select()
+    .from(siteMessages)
+    .where(eq(siteMessages.status, "open"))
+    .orderBy(desc(siteMessages.createdAt))
+    .limit(LIMIT);
+}
+
+export async function countOpenInbox(
+  db: Db,
+): Promise<{ requests: number; feedback: number; messages: number }> {
+  const [requests, feedback, messages] = await Promise.all([
     db.select({ total: sql<number>`count(*)::int` }).from(songRequests).where(eq(songRequests.status, "open")),
     db.select({ total: sql<number>`count(*)::int` }).from(songFeedback).where(eq(songFeedback.status, "open")),
+    db.select({ total: sql<number>`count(*)::int` }).from(siteMessages).where(eq(siteMessages.status, "open")),
   ]);
-  return { requests: requests[0]?.total ?? 0, feedback: feedback[0]?.total ?? 0 };
+  return {
+    requests: requests[0]?.total ?? 0,
+    feedback: feedback[0]?.total ?? 0,
+    messages: messages[0]?.total ?? 0,
+  };
 }

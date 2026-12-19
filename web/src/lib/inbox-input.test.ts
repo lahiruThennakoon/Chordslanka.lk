@@ -1,5 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { parseSongFeedback, parseSongRequest } from "./inbox-input";
+import { parseSiteMessage, parseSongFeedback, parseSongRequest } from "./inbox-input";
+
+describe("parseSiteMessage", () => {
+  it("keeps a known topic and falls back to general", () => {
+    expect(parseSiteMessage({ topic: "rights", message: " Remove my song ", senderEmail: " A@B.lk " })).toEqual({
+      ok: true,
+      value: { topic: "rights", message: "Remove my song", senderName: null, senderEmail: "a@b.lk" },
+    });
+    expect(parseSiteMessage({ topic: "nonsense", message: "hi" })).toMatchObject({
+      ok: true,
+      value: { topic: "general" },
+    });
+  });
+
+  it("needs a message and a plausible email", () => {
+    expect(parseSiteMessage({ message: "  " })).toEqual({ ok: false, error: "missing_message" });
+    expect(parseSiteMessage({ message: "hi", senderEmail: "not an email" })).toEqual({
+      ok: false,
+      error: "bad_email",
+    });
+  });
+});
 
 describe("parseSongRequest", () => {
   it("trims fields and turns blanks into null", () => {

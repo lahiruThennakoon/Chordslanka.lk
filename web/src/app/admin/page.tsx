@@ -63,6 +63,12 @@ export default async function AdminHomePage() {
             emphasis={inbox.feedback > 0}
           />
           <StatCard label="Song requests" value={inbox.requests} href="/admin/inbox" />
+          <StatCard
+            label="Messages"
+            value={inbox.messages}
+            href="/admin/inbox"
+            emphasis={inbox.messages > 0}
+          />
         </div>
       </section>
 

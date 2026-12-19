@@ -5,6 +5,7 @@ import { cache } from "react";
 import { getDb } from "@/db";
 import { EmptyState, SectionHeading } from "@/components/site/site-shell";
 import { Avatar } from "@/components/site/tiles";
+import { AdSlot } from "@/components/site/ad-slot";
 import { SongGrid, SongRows } from "@/components/site/song-list";
 import { getArtist, listSongsByArtist } from "@/server/queries/catalog";
 
@@ -97,6 +98,7 @@ export default async function ArtistPage({ params }: PageProps) {
         </Link>
         .
       </p>
+      <AdSlot place="list" />
     </>
   );
 }

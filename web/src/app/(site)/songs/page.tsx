@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getDb } from "@/db";
+import { AdSlot } from "@/components/site/ad-slot";
 import { EmptyState, PageHeading } from "@/components/site/site-shell";
 import { SongSearch } from "@/components/site/song-search";
 import { LetterStrip, Pager, SONGS_PER_PAGE, SongRows, pageOf } from "@/components/site/song-list";
@@ -67,6 +68,7 @@ export default async function SongsPage({ searchParams }: PageProps) {
           )}
         </div>
       </SongSearch>
+      <AdSlot place="list" />
     </>
   );
 }

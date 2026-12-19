@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdSlot } from "@/components/site/ad-slot";
 import { EmptyState, PageHeading, SectionHeading } from "@/components/site/site-shell";
 import { ArtistChips, SongRows } from "@/components/site/song-list";
 import { getTopData } from "@/server/queries/cached";
@@ -29,6 +30,7 @@ export default async function TopPage() {
           </section>
         </div>
       )}
+      <AdSlot place="list" />
     </>
   );
 }

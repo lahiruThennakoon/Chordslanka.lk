@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import logoFlag from "@/assets/brand/logo-flag.png";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { adsClient } from "@/lib/ads";
 import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
 import { ThemeToggle } from "./theme-toggle";
@@ -71,12 +72,30 @@ const FOOTER_GROUPS = [
       { href: "/favorites", label: "Your favourites" },
     ],
   },
+  {
+    title: "About",
+    links: [
+      { href: "/about", label: "About the site" },
+      { href: "/contact", label: "Contact" },
+      { href: "/rights", label: "Copyright and removals" },
+      { href: "/privacy", label: "Privacy" },
+    ],
+  },
 ];
 
 /** The frame every public page sits in: one header, one way to search, one footer. */
 export function SiteShell({ children }: { children: React.ReactNode }) {
+  const ads = adsClient();
   return (
     <div className="site-theme flex min-h-full flex-1 flex-col bg-zinc-50 text-zinc-900 print:bg-white">
+      {ads ? (
+        // Public pages only; the admin never loads adverts.
+        <script
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads}`}
+          crossOrigin="anonymous"
+        />
+      ) : null}
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow"
@@ -113,7 +132,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <footer className="on-ink border-t border-zinc-200 bg-ink text-zinc-900 print:hidden">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div>
             <Logo size="footer" />
             <p className="mt-3 max-w-sm text-sm text-zinc-600">

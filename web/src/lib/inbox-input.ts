@@ -3,7 +3,7 @@
 const MAX_SHORT = 200;
 const MAX_LONG = 2000;
 
-export type InboxError = "missing_title" | "missing_message" | "too_long";
+export type InboxError = "missing_title" | "missing_message" | "too_long" | "bad_email";
 
 const clean = (value: unknown): string =>
   typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
@@ -64,12 +64,41 @@ export function parseSongFeedback(
   return { ok: true, value: { message, reporterName: orNull(reporterName) } };
 }
 
+export type SiteMessageTopic = "general" | "rights" | "advertising" | "privacy";
+const TOPICS: readonly SiteMessageTopic[] = ["general", "rights", "advertising", "privacy"];
+
+export type SiteMessageInput = {
+  topic: SiteMessageTopic;
+  message: string;
+  senderName: string | null;
+  senderEmail: string | null;
+};
+
+export function parseSiteMessage(
+  raw: Record<string, unknown>,
+): { ok: true; value: SiteMessageInput } | { ok: false; error: InboxError } {
+  const message = cleanLong(raw.message);
+  const senderName = clean(raw.senderName);
+  const senderEmail = clean(raw.senderEmail).toLowerCase();
+  const topic = TOPICS.find((known) => known === raw.topic) ?? "general";
+  if (message === "") return { ok: false, error: "missing_message" };
+  if (message.length > MAX_LONG || senderName.length > MAX_SHORT || senderEmail.length > MAX_SHORT) {
+    return { ok: false, error: "too_long" };
+  }
+  if (senderEmail !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) {
+    return { ok: false, error: "bad_email" };
+  }
+  return { ok: true, value: { topic, message, senderName: orNull(senderName), senderEmail: orNull(senderEmail) } };
+}
+
 export function inboxErrorText(error: InboxError): string {
   switch (error) {
     case "missing_title":
       return "Enter the song title.";
     case "missing_message":
       return "Say what is wrong, and where in the song.";
+    case "bad_email":
+      return "That email address does not look right. Check it, or leave it empty.";
     case "too_long":
       return "That is too long. Shorten it and send again.";
   }

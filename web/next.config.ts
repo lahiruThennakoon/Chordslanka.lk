@@ -37,15 +37,23 @@ const OCR_RUNTIME_FILES = [
  * page are allowed because the framework and the theme switch need them; what
  * this stops is anything loaded from, sent to, or framed by another site.
  */
+/** Set once the AdSense account exists; until then no Google address is allowed at all. */
+const ADS_ON = /^ca-pub-\d{10,20}$/.test((process.env.ADSENSE_CLIENT ?? "").trim());
+// Adverts are served from a changing set of Google addresses, so these are the families, not single hosts.
+const AD_HOSTS = ADS_ON
+  ? " https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.googleadservices.com https://*.adtrafficquality.google https://*.gstatic.com"
+  : "";
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${AD_HOSTS}`,
   "style-src 'self' 'unsafe-inline'",
   // Artist photos come from Wikimedia, which answers from more than one of its own addresses.
-  "img-src 'self' data: blob: https://upload.wikimedia.org https://*.wikimedia.org",
+  // An advert's picture can come from any advertiser's address.
+  `img-src 'self' data: blob: https://upload.wikimedia.org https://*.wikimedia.org${ADS_ON ? " https:" : ""}`,
   "font-src 'self' data:",
-  "connect-src 'self'",
-  "frame-src 'self' blob: https://challenges.cloudflare.com",
+  `connect-src 'self'${AD_HOSTS}`,
+  `frame-src 'self' blob: https://challenges.cloudflare.com${AD_HOSTS}`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",

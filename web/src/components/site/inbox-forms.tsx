@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import {
+  contactAction,
   reportSongAction,
   requestSongAction,
   type InboxFormState,
@@ -87,6 +88,73 @@ export function RequestSongForm({ title, artistName }: { title?: string; artistN
       <ErrorLine state={state} />
       <button type="submit" disabled={pending} className={submitClass}>
         {pending ? "Sending…" : "Send request"}
+      </button>
+    </form>
+  );
+}
+
+const TOPIC_LABELS = [
+  ["general", "A question or a comment"],
+  ["rights", "Copyright: ask for a song to be removed or corrected"],
+  ["advertising", "Advertising or sponsorship"],
+  ["privacy", "My account or my personal data"],
+] as const;
+
+export function ContactForm({ topic }: { topic?: string }) {
+  const [state, action, pending] = useActionState(contactAction, IDLE);
+
+  if (state.status === "sent") {
+    return <Sent>Message sent. Thank you — if you left an email address, we will reply to it.</Sent>;
+  }
+
+  return (
+    <form action={action} className="relative space-y-4">
+      <Trap />
+      <div>
+        <label htmlFor="contact-topic" className={labelClass}>
+          What is it about?
+        </label>
+        <select
+          id="contact-topic"
+          name="topic"
+          defaultValue={TOPIC_LABELS.some(([value]) => value === topic) ? topic : "general"}
+          className={inputClass}
+        >
+          {TOPIC_LABELS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="contact-message" className={labelClass}>
+          Your message
+        </label>
+        <textarea id="contact-message" name="message" required rows={6} maxLength={2000} className={inputClass} />
+      </div>
+      <div>
+        <label htmlFor="contact-name" className={labelClass}>
+          Your name <span className="font-normal text-zinc-500">(optional)</span>
+        </label>
+        <input id="contact-name" name="senderName" maxLength={200} autoComplete="name" className={inputClass} />
+      </div>
+      <div>
+        <label htmlFor="contact-email" className={labelClass}>
+          Your email <span className="font-normal text-zinc-500">(needed if you want a reply)</span>
+        </label>
+        <input
+          id="contact-email"
+          name="senderEmail"
+          type="email"
+          maxLength={200}
+          autoComplete="email"
+          className={inputClass}
+        />
+      </div>
+      <ErrorLine state={state} />
+      <button type="submit" disabled={pending} className={submitClass}>
+        {pending ? "Sending…" : "Send message"}
       </button>
     </form>
   );

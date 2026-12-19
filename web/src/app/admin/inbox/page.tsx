@@ -2,8 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
-import { listOpenSongFeedback, listOpenSongRequests } from "@/server/queries/inbox";
-import { closeSongFeedbackAction, closeSongRequestAction } from "./actions";
+import { listOpenSiteMessages, listOpenSongFeedback, listOpenSongRequests } from "@/server/queries/inbox";
+import { closeSiteMessageAction, closeSongFeedbackAction, closeSongRequestAction } from "./actions";
+
+const TOPIC_NAMES = {
+  general: "Question or comment",
+  rights: "Copyright",
+  advertising: "Advertising",
+  privacy: "Account or personal data",
+} as const;
 
 export const instant = false;
 
@@ -40,9 +47,10 @@ export default async function AdminInboxPage() {
   }
 
   const db = getDb();
-  const [requests, feedback] = await Promise.all([
+  const [requests, feedback, messages] = await Promise.all([
     listOpenSongRequests(db),
     listOpenSongFeedback(db),
+    listOpenSiteMessages(db),
   ]);
 
   return (
@@ -53,6 +61,42 @@ export default async function AdminInboxPage() {
           What visitors asked for and what they say is wrong.
         </p>
       </div>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+          Messages ({messages.length})
+        </h2>
+        {messages.length === 0 ? (
+          <p className="rounded-md border border-dashed border-zinc-300 bg-white px-4 py-6 text-sm text-zinc-500">
+            No open messages.
+          </p>
+        ) : (
+          <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200 bg-white">
+            {messages.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-start justify-between gap-4 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{TOPIC_NAMES[item.topic] ?? item.topic}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-800">{item.message}</p>
+                  <p className="mt-1 break-words text-xs text-zinc-500">
+                    {item.senderName ?? "Anonymous"}
+                    {item.senderEmail ? (
+                      <>
+                        {" · "}
+                        <a href={`mailto:${item.senderEmail}`} className="underline">
+                          {item.senderEmail}
+                        </a>
+                      </>
+                    ) : null}
+                    {" · "}
+                    {when(item.createdAt)}
+                  </p>
+                </div>
+                <CloseButtons close={closeSiteMessageAction.bind(null, item.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">

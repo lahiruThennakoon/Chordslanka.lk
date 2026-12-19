@@ -42,3 +42,21 @@ export const songFeedback = pgTable("song_feedback", {
   status: text("status").$type<InboxStatus>().notNull().default("open"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const MESSAGE_TOPICS = ["general", "rights", "advertising", "privacy"] as const;
+export type MessageTopic = (typeof MESSAGE_TOPICS)[number];
+
+/** A visitor writing to the people who run the site: questions, removal requests, advertisers. */
+export const siteMessages = pgTable(
+  "site_messages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    topic: text("topic").$type<MessageTopic>().notNull().default("general"),
+    message: text("message").notNull(),
+    senderName: text("sender_name"),
+    senderEmail: text("sender_email"),
+    status: text("status").$type<InboxStatus>().notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("site_messages_status_idx").on(table.status, table.createdAt)],
+);

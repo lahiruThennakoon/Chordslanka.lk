@@ -3,8 +3,8 @@
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getDb } from "@/db";
-import { songFeedback, songRequests, songs } from "@/db/schema";
-import { inboxErrorText, parseSongFeedback, parseSongRequest } from "@/lib/inbox-input";
+import { siteMessages, songFeedback, songRequests, songs } from "@/db/schema";
+import { inboxErrorText, parseSiteMessage, parseSongFeedback, parseSongRequest } from "@/lib/inbox-input";
 import { clientIpFrom } from "@/lib/http/client-ip";
 import { checkUploadRateLimit } from "@/lib/rate-limit/upload";
 
@@ -50,6 +50,24 @@ export async function requestSongAction(
     return SENT;
   } catch (error) {
     console.error("[request] could not save song request:", error);
+    return FAILED;
+  }
+}
+
+export async function contactAction(
+  _previous: InboxFormState,
+  form: FormData,
+): Promise<InboxFormState> {
+  if (trapped(form)) return SENT;
+  const parsed = parseSiteMessage(Object.fromEntries(form));
+  if (!parsed.ok) return { status: "error", message: inboxErrorText(parsed.error) };
+
+  try {
+    if (!(await allowed())) return TOO_MANY;
+    await getDb().insert(siteMessages).values(parsed.value);
+    return SENT;
+  } catch (error) {
+    console.error("[contact] could not save message:", error);
     return FAILED;
   }
 }
